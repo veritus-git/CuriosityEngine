@@ -17,24 +17,24 @@ Traditional learning systems fail for curious, multi-disciplinary minds (enginee
 3. **Cognitive Burden of Choice & "Mental Fog"**: When tired or overwhelmed, users don't know what they know or what they don't know. Formulating what to learn next or writing prompts from scratch is a massive mental barrier.
 
 ### B. What CuriosityEngine Is (and Is NOT)
-* **It IS an Associative Curiosity & Intuition Engine**:
-  * Acts like a personalized semantic memory (RAG + Knowledge Graph).
+* **It IS an Associative Curiosity & Interactive Exploration Engine**:
+  * Acts like a personalized semantic memory (local `bge-m3` RAG + Knowledge Graph).
   * Learns the user's mental model, mastered nodes, skipped sparks, and cognitive pace over time.
-  * Suggests concepts that **overlap / intersect (zazębiają się)** with previously learned ideas, rather than boring linear progressions:
-    * *"Uczyłeś się wektorów? Może zaciekawią Cię macierze? Nie jest to bezpośrednia kontynuacja, ale mocno się zazębia."*
-    * *"Zastanawiałeś się jak komputery przetwarzają grafikę 3D? Sprawdź liczby urojone i kwaterniony!"*
-* **It IS NOT a Textbook / Course Platform**:
-  * CuriosityEngine **does NOT teach the topic directly**.
-  * Its purpose is to **take away the cognitive burden of choice and prompt crafting**.
-  * It delivers: (1) the tailored concept, (2) the intuitive analogy/mental model, and (3) a rich, pre-formulated, copy-ready prompt to paste into external LLMs (ChatGPT, Claude) for deep exploration.
+  * Suggests concepts that **overlap / intersect (zazębiają się)** with previously learned ideas, rather than boring linear progressions.
+  * Supports **built-in interactive "Rabbit-Hole" exploration** with real-time streaming chat, 1-tap contextual follow-up chips, automatic session essence distillation, **Incursion ("Inkursja")** world collisions, and **Paradox ("Zniszcz Intuicję")** intuition-bending puzzles.
+* **It IS NOT a Textbook / School / Course Platform**:
+  * Zero homework, zero grades, zero Duolingo-style streaks or guilt.
+  * Every explanation is concise, vivid, mobile-friendly, and designed for a calm daily dose of mind-expanding curiosity.
 
-### C. Exploration Vectors (Modes of Curiosity)
+### C. Exploration Vectors & Modes
 The engine supports distinct cognitive directions:
 1. **Most Asocjacyjny (Adjacent / Associative Bridge)**: Concepts that cross-cut or intersect with recently mastered knowledge.
-2. **Nurkowanie Top-Down (First Principles / Under the Hood)**: Taking a high-level question and breaking it down to its foundational mechanism (e.g. "How computers process data" -> Binary System & Logic Gates).
-3. **Inna Galaktyka (Serendipitous Jump)**: Leaping to a completely different branch (e.g., from CS/Math to Physics, Neuroscience, Economics, or Linguistics) based on global profile.
-4. **Rozwiń Dygresję (Spark Inbox)**: Re-engaging with side thoughts or questions saved during previous sessions.
-5. **Tryb Mental Fog (Low Cognitive Load)**: Zero-pressure intuitive analogies and tangible physical metaphors for tired evenings.
+2. **Nurkowanie Top-Down (First Principles / Under the Hood)**: Taking a high-level question and breaking it down to its foundational mechanism.
+3. **Inna Galaktyka (Serendipitous Jump)**: Leaping to a completely different branch based on global profile.
+4. **Tryb Mental Fog (Low Cognitive Load)**: Zero-pressure intuitive analogies and tangible physical metaphors for tired evenings.
+5. **Inkursja (World Incursion)**: Colliding two distant concepts or domains to reveal the surprising hidden mechanism uniting them.
+6. **Paradoks (Break Intuition)**: A quick counter-intuitive puzzle that flips expectations and opens directly into a Rabbit-Hole thread.
+7. **Rozwiń Dygresję (Spark Inbox)**: Re-engaging with side thoughts saved during previous sessions.
 
 ---
 

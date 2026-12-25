@@ -16,7 +16,8 @@
         "register_btn": "Sign Up",
         "user_dashboard": "Dashboard",
         "user_settings": "Settings",
-        "user_logout": "Log Out"
+        "user_logout": "Log Out",
+        "incursion": "Incursion"
     },
     "landing": {
         "badge": "A New Dimension of Curiosity & Learning",
@@ -213,7 +214,8 @@
     "history": {
         "title": "Learning Archive",
         "back_btn": "← Back",
-        "empty": "No history yet. Your journey begins with your first topic."
+        "empty": "No history yet. Your journey begins with your first topic.",
+        "open_thread": "Open thread"
     },
     "settings": {
         "title": "Settings",
@@ -240,5 +242,53 @@
         "yesterday": "yesterday",
         "days_ago": "{n} days ago",
         "locale": "en-US"
+    },
+    "chat": {
+        "section_title": "Rabbit Hole",
+        "input_placeholder": "Ask anything or tap a thread below...",
+        "send_btn": "Send",
+        "thinking": "Connecting dots...",
+        "chips_label": "Go deeper",
+        "save_spark_btn": "Save as Spark",
+        "saved_spark_toast": "✓ Saved thread to Sparks!",
+        "external_prompt_toggle": "External AI prompt",
+        "related_label": "Intersects with what you know:",
+        "essence_label": "Essence (Aha!)",
+        "quick_simpler": "Simpler",
+        "quick_break": "Break the rule",
+        "quick_example": "Real example",
+        "quick_connect": "Link to graph",
+        "reopen_btn": "Continue thread",
+        "empty_thread_hint": "Ask a question or tap one of the threads below to dive deeper.",
+        "finish_auto_hint": "AI automatically distills the essence from your conversation — fields below are optional."
+    },
+    "incursion": {
+        "badge": "Incursion",
+        "title": "World Incursion",
+        "subtitle": "Collide two distant concepts or domains and uncover the hidden mechanism uniting them.",
+        "world_a_label": "World A",
+        "world_b_label": "World B",
+        "world_a_placeholder": "e.g. Game theory, Black holes, Music...",
+        "world_b_placeholder": "e.g. Ant colonies, Cryptography, Architecture...",
+        "random_btn": "Random collision",
+        "collide_btn": "Trigger Incursion",
+        "loading": "Colliding two worlds...",
+        "from_graph_hint": "Type any two concepts or tap nodes from your Constellation below.",
+        "close_btn": "Close"
+    },
+    "paradox": {
+        "btn_label": "Paradox",
+        "badge": "Break Intuition",
+        "loading": "Finding a paradox to bend your intuition...",
+        "guess_prompt": "What's your instinct? Pick one:",
+        "hit_label": "Spot on — sharp intuition!",
+        "miss_label": "Intuition tricked you — and that's the fun part!",
+        "dive_btn": "Enter the Rabbit Hole →",
+        "next_btn": "Another paradox",
+        "close_btn": "Close"
+    },
+    "daily": {
+        "badge": "Daily Dose",
+        "pregenerated_hint": "Ready for today"
     }
 }

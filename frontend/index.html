@@ -9,6 +9,10 @@
     <meta http-equiv="Expires" content="0">
     <meta name="description" content="CuriosityEngine — Associative Knowledge & Curiosity Engine">
     <meta name="theme-color" content="#07070c">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="/manifest.json">
     <title>CuriosityEngine</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,14 +23,15 @@
 
     <link rel="icon" type="image/png" href="/assets/favicon.png">
     <link rel="apple-touch-icon" href="/assets/favicon.png">
-    <link rel="stylesheet" href="/css/base.css?v=8">
+    <link rel="stylesheet" href="/css/base.css?v=9">
     <link rel="stylesheet" href="/css/components.css?v=7">
     <link rel="stylesheet" href="/css/landing.css?v=4">
     <link rel="stylesheet" href="/css/auth.css?v=3">
     <link rel="stylesheet" href="/css/onboarding.css?v=3">
     <link rel="stylesheet" href="/css/dashboard.css?v=3">
     <link rel="stylesheet" href="/css/focus.css?v=14">
-    <link rel="stylesheet" href="/css/mobile.css?v=1">
+    <link rel="stylesheet" href="/css/explore.css?v=1">
+    <link rel="stylesheet" href="/css/mobile.css?v=2">
 </head>
 
 <body>
@@ -738,15 +743,25 @@
                                     <span class="vector-pill__text" data-i18n="compass.mental_fog"></span>
                                 </button>
                             </div>
-                            <button type="button" class="btn-text-reroll-batch" id="btn-dashboard-reroll-batch">
-                                <svg class="btn-reroll__icon" width="13" height="13" viewBox="0 0 24 24" fill="none"
-                                    stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                    stroke-linejoin="round">
-                                    <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
-                                </svg>
-                                <span class="btn-text-reroll__label" data-i18n="focus_card.reroll_batch_btn"></span>
-                                <span class="btn__loader" aria-hidden="true"></span>
-                            </button>
+                            <div class="discovery-special-row">
+                                <button type="button" class="special-mode-pill special-mode-pill--incursion" id="btn-open-incursion">
+                                    <span aria-hidden="true">✦</span>
+                                    <span data-i18n="incursion.badge"></span>
+                                </button>
+                                <button type="button" class="special-mode-pill special-mode-pill--paradox" id="btn-open-paradox">
+                                    <span aria-hidden="true">?</span>
+                                    <span data-i18n="paradox.btn_label"></span>
+                                </button>
+                                <button type="button" class="btn-text-reroll-batch" id="btn-dashboard-reroll-batch">
+                                    <svg class="btn-reroll__icon" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                        stroke-linejoin="round">
+                                        <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
+                                    </svg>
+                                    <span class="btn-text-reroll__label" data-i18n="focus_card.reroll_batch_btn"></span>
+                                    <span class="btn__loader" aria-hidden="true"></span>
+                                </button>
+                            </div>
                         </div>
 
                     </div>
@@ -757,75 +772,100 @@
 
                             <!-- Destination Article Content (Scrolls cleanly) -->
                             <div class="focus-article-wrap">
-                                <!-- Borderless Fluid Markdown Document -->
+                                <!-- Native Inline Header (Visible on Mobile for 60 FPS zero-jank scrolling) -->
+                                <div class="focus-inline-header" id="focus-inline-header">
+                                    <span class="focus-inline-domain" id="focus-inline-domain"></span>
+                                    <h1 class="focus-inline-title" id="focus-inline-title"></h1>
+                                </div>
+
+                                <!-- Semantic RAG Related Concepts Strip -->
+                                <div class="focus-related-strip" id="focus-related-strip" hidden>
+                                    <span class="focus-related-strip__label" data-i18n="chat.related_label"></span>
+                                    <div id="focus-related-pills" style="display:contents;"></div>
+                                </div>
+
+                                <!-- Saved Essence ("Aha!") Callout (Visible on mastered/reopened topics) -->
+                                <div class="focus-essence-card" id="focus-essence-card" hidden>
+                                    <span class="focus-essence-card__label" data-i18n="chat.essence_label"></span>
+                                    <p class="focus-essence-card__text" id="focus-essence-text"></p>
+                                </div>
+
+                                <!-- Borderless Fluid Markdown Document (Initial Hook) -->
                                 <article class="focus-article" id="focus-concept-model"></article>
 
-                                <!-- Follow-up Prompt Section -->
-                                <div class="focus-prompt-section">
-                                <p class="focus-prompt-intro" data-i18n="focus_card.prompt_intro_text"></p>
+                                <!-- Built-in Interactive Rabbit-Hole Exploration Thread -->
+                                <section class="rabbit-hole-section" id="rabbit-hole-section" aria-label="Rabbit Hole Exploration">
+                                    <div class="rh-thread" id="rabbit-hole-thread"></div>
 
-                                <!-- Neutral Graphite Prompt Card with Distinct Top Bar -->
-                                <div class="prompt-card-graphite" id="prompt-surface">
-                                    <div class="prompt-card__header">
-                                        <div class="prompt-card__tag-wrap">
-                                            <span class="prompt-topbar-dot" aria-hidden="true"></span>
-                                            <span class="prompt-topbar-tag" data-i18n="focus_card.prompt_header_label">AI Prompt</span>
+                                    <div class="rh-controls-wrap">
+                                        <!-- Dynamic 1-Tap AI Follow-Up Chips -->
+                                        <div class="rh-chips-row" id="rabbit-hole-chips"></div>
+
+                                        <!-- Compact 1-Tap Cognitive Lenses -->
+                                        <div class="rh-lenses-row" id="rabbit-hole-lenses">
+                                            <button type="button" class="rh-lens-pill" data-lens="simpler" data-i18n="chat.quick_simpler"></button>
+                                            <button type="button" class="rh-lens-pill" data-lens="break_rule" data-i18n="chat.quick_break"></button>
+                                            <button type="button" class="rh-lens-pill" data-lens="real_world" data-i18n="chat.quick_example"></button>
+                                            <button type="button" class="rh-lens-pill" data-lens="connect" data-i18n="chat.quick_connect"></button>
                                         </div>
-                                        <div class="prompt-card__actions">
-                                            <span class="copy-feedback-toast" id="copy-feedback-toast"
-                                                data-i18n="focus_card.prompt_copied" style="display: none;"></span>
-                                            <button type="button" class="btn-copy-graphite" id="btn-copy-prompt"
-                                                data-i18n-title="focus_card.copy_prompt_tooltip" aria-label="Copy prompt">
-                                                <svg class="copy-icon-svg" viewBox="0 0 24 24" width="13" height="13"
-                                                    fill="none" stroke="currentColor" stroke-width="2"
-                                                    stroke-linecap="round" stroke-linejoin="round">
-                                                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                                                </svg>
-                                                <span data-i18n="focus_card.copy_prompt_tooltip"></span>
+
+                                        <!-- Minimalist Pill Composer -->
+                                        <form class="rh-composer" id="rabbit-hole-form">
+                                            <input type="text" class="rh-composer__input" id="rabbit-hole-input"
+                                                autocomplete="off" data-i18n-placeholder="chat.input_placeholder">
+                                            <button type="submit" class="rh-composer__send" id="btn-rabbit-hole-send">
+                                                <span class="btn__text" data-i18n="chat.send_btn"></span>
+                                                <span class="btn__loader" aria-hidden="true"></span>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </section>
+
+                                <!-- Optional External AI Prompt (Collapsed by default for clean minimalism) -->
+                                <details class="external-prompt-disclosure" id="external-prompt-disclosure">
+                                    <summary class="external-prompt-disclosure__summary">
+                                        <span aria-hidden="true">▸</span>
+                                        <span data-i18n="chat.external_prompt_toggle"></span>
+                                    </summary>
+                                    <div class="focus-prompt-section">
+                                        <div class="prompt-card-graphite" id="prompt-surface">
+                                            <div class="prompt-card__header">
+                                                <div class="prompt-card__tag-wrap">
+                                                    <span class="prompt-topbar-dot" aria-hidden="true"></span>
+                                                    <span class="prompt-topbar-tag" data-i18n="focus_card.prompt_header_label">AI Prompt</span>
+                                                </div>
+                                                <div class="prompt-card__actions">
+                                                    <span class="copy-feedback-toast" id="copy-feedback-toast"
+                                                        data-i18n="focus_card.prompt_copied" style="display: none;"></span>
+                                                    <button type="button" class="btn-copy-graphite" id="btn-copy-prompt"
+                                                        data-i18n-title="focus_card.copy_prompt_tooltip" aria-label="Copy prompt">
+                                                        <svg class="copy-icon-svg" viewBox="0 0 24 24" width="13" height="13"
+                                                            fill="none" stroke="currentColor" stroke-width="2"
+                                                            stroke-linecap="round" stroke-linejoin="round">
+                                                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                                        </svg>
+                                                        <span data-i18n="focus_card.copy_prompt_tooltip"></span>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <div class="prompt-card__body">
+                                                <p class="prompt-card__content" id="prompt-card-content"></p>
+                                            </div>
+                                        </div>
+                                        <div class="prompt-external-launchers">
+                                            <button type="button" class="launcher-btn" id="btn-launch-chatgpt" data-target="chatgpt">
+                                                <span data-i18n="focus_card.launch_chatgpt"></span>
+                                            </button>
+                                            <button type="button" class="launcher-btn" id="btn-launch-claude" data-target="claude">
+                                                <span data-i18n="focus_card.launch_claude"></span>
+                                            </button>
+                                            <button type="button" class="launcher-btn" id="btn-launch-gemini" data-target="gemini">
+                                                <span data-i18n="focus_card.launch_gemini"></span>
                                             </button>
                                         </div>
                                     </div>
-
-                                    <div class="prompt-card__body">
-                                        <p class="prompt-card__content" id="prompt-card-content"></p>
-                                    </div>
-                                </div>
-
-                                <!-- Centered External Launchers (Hanging under the card on background) -->
-                                <div class="prompt-external-launchers">
-                                    <button type="button" class="launcher-btn" id="btn-launch-chatgpt"
-                                        data-target="chatgpt">
-                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
-                                            stroke="currentColor" stroke-width="2">
-                                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                                            <polyline points="15 3 21 3 21 9" />
-                                            <line x1="10" y1="14" x2="21" y2="3" />
-                                        </svg>
-                                        <span data-i18n="focus_card.launch_chatgpt"></span>
-                                    </button>
-                                    <button type="button" class="launcher-btn" id="btn-launch-claude"
-                                        data-target="claude">
-                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
-                                            stroke="currentColor" stroke-width="2">
-                                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                                            <polyline points="15 3 21 3 21 9" />
-                                            <line x1="10" y1="14" x2="21" y2="3" />
-                                        </svg>
-                                        <span data-i18n="focus_card.launch_claude"></span>
-                                    </button>
-                                    <button type="button" class="launcher-btn" id="btn-launch-gemini"
-                                        data-target="gemini">
-                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
-                                            stroke="currentColor" stroke-width="2">
-                                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                                            <polyline points="15 3 21 3 21 9" />
-                                            <line x1="10" y1="14" x2="21" y2="3" />
-                                        </svg>
-                                        <span data-i18n="focus_card.launch_gemini"></span>
-                                    </button>
-                                </div>
-                            </div>
+                                </details>
 
                             <!-- Fluid Session Action Dock -->
                             <div class="focus-dock-actions">
@@ -956,6 +996,7 @@
                     <button class="modal-close" id="btn-close-complete-modal">&times;</button>
                 </div>
                 <p class="modal-subtitle" id="complete-modal-subtitle"></p>
+                <p class="field__hint" data-i18n="chat.finish_auto_hint" style="margin-top:-0.5rem;"></p>
                 <form id="complete-session-form" class="modal-form">
                     <div class="field">
                         <label class="field__label" for="input-coexplored"
@@ -978,6 +1019,74 @@
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+
+        <!-- Inkursja (World Collision) Modal -->
+        <div class="modal-backdrop" id="incursion-modal-backdrop" hidden>
+            <div class="modal-card modal-card--incursion">
+                <div class="modal-header">
+                    <span class="incursion-badge" data-i18n="incursion.badge"></span>
+                    <button type="button" class="modal-close" id="btn-close-incursion-modal" aria-label="Close">&times;</button>
+                </div>
+                <div>
+                    <h2 class="modal-title" data-i18n="incursion.title"></h2>
+                    <p class="modal-subtitle" data-i18n="incursion.subtitle" style="margin-top:0.25rem;"></p>
+                </div>
+                <form id="incursion-form" class="modal-form">
+                    <div class="incursion-inputs-row">
+                        <div class="field">
+                            <label class="field__label" for="input-incursion-a" data-i18n="incursion.world_a_label"></label>
+                            <input type="text" class="input" id="input-incursion-a" required data-i18n-placeholder="incursion.world_a_placeholder">
+                        </div>
+                        <span class="incursion-cross" aria-hidden="true">×</span>
+                        <div class="field">
+                            <label class="field__label" for="input-incursion-b" data-i18n="incursion.world_b_label"></label>
+                            <input type="text" class="input" id="input-incursion-b" required data-i18n-placeholder="incursion.world_b_placeholder">
+                        </div>
+                    </div>
+                    <div id="incursion-graph-section" hidden>
+                        <p class="field__hint" data-i18n="incursion.from_graph_hint" style="margin-bottom:0.45rem;"></p>
+                        <div class="incursion-graph-chips" id="incursion-graph-chips"></div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn--ghost" id="btn-incursion-random" data-i18n="incursion.random_btn"></button>
+                        <button type="submit" class="btn btn--incursion" id="btn-incursion-submit">
+                            <span class="btn__text" data-i18n="incursion.collide_btn"></span>
+                            <span class="btn__loader" aria-hidden="true"></span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Paradoks (Break Intuition) Modal -->
+        <div class="modal-backdrop" id="paradox-modal-backdrop" hidden>
+            <div class="modal-card modal-card--paradox">
+                <div class="modal-header">
+                    <span class="paradox-badge" data-i18n="paradox.badge"></span>
+                    <button type="button" class="modal-close" id="btn-close-paradox-modal" aria-label="Close">&times;</button>
+                </div>
+                <div id="paradox-loading-state" style="text-align:center; padding: 1.5rem 0;" hidden>
+                    <p class="modal-subtitle" data-i18n="paradox.loading"></p>
+                </div>
+                <div id="paradox-content-state" class="modal-form" hidden>
+                    <p class="paradox-question" id="paradox-question"></p>
+                    <span class="field__hint" data-i18n="paradox.guess_prompt"></span>
+                    <div class="paradox-options" id="paradox-options"></div>
+                    <div class="paradox-reveal-box" id="paradox-reveal-box" hidden>
+                        <span class="paradox-verdict" id="paradox-verdict"></span>
+                        <h3 class="paradox-reveal-title" id="paradox-reveal-title"></h3>
+                        <div class="paradox-reveal-body" id="paradox-reveal-body"></div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn--ghost" id="btn-paradox-next" data-i18n="paradox.next_btn"></button>
+                        <button type="button" class="btn btn--primary" id="btn-paradox-dive" hidden>
+                            <span class="btn__text" data-i18n="paradox.dive_btn"></span>
+                            <span class="btn__loader" aria-hidden="true"></span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -1050,7 +1159,7 @@
         </div>
         <!-- Application Scripts -->
     <script src="/js/router.js?v=3"></script>
-    <script src="/app.js?v=16"></script>
+    <script src="/app.js?v=17"></script>
 </body>
 
 </html>

@@ -10,7 +10,7 @@ import math
 import hashlib
 import logging
 import httpx
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, AsyncIterator
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -345,4 +345,118 @@ def get_ai_status() -> dict:
         "base_url": BASE_URL or None,
         "embedding_provider": EMBEDDING_PROVIDER,
         "embedding_model": EMBEDDING_MODEL,
+        "streaming": PROVIDER.lower().strip() == "openai",
     }
+
+
+# ─── Streaming & Plain Text Chat (Built-in Rabbit-Hole Exploration) ───
+
+async def stream_ai_chat(
+    messages: List[Dict[str, str]],
+    model_override: Optional[str] = None,
+) -> AsyncIterator[str]:
+    """
+    Stream assistant text deltas for multi-turn built-in exploration chat.
+    Uses OpenAI-compatible SSE streaming (agy-gateway) with automatic fallback model retry.
+    """
+    if not API_KEY:
+        raise AIError("AI API key is not configured. Please set AI_API_KEY in your .env file.")
+
+    provider = PROVIDER.lower().strip()
+    primary_model = model_override or MODEL
+    fallback_model = FALLBACK_MODEL
+
+    if provider == "openai":
+        models_to_try = [primary_model]
+        if fallback_model and fallback_model != primary_model:
+            models_to_try.append(fallback_model)
+
+        last_err: Optional[Exception] = None
+        for idx, m in enumerate(models_to_try):
+            emitted = False
+            try:
+                async for delta in _stream_openai_chat(messages, m):
+                    emitted = True
+                    yield delta
+                return
+            except Exception as e:
+                last_err = e
+                if emitted or idx == len(models_to_try) - 1:
+                    raise AIError(str(e))
+                logger.warning(f"Stream failed on '{m}' ({e}), falling back to '{models_to_try[idx + 1]}'")
+        if last_err:
+            raise AIError(str(last_err))
+        return
+
+    # Non-OpenAI fallback: run standard text completion and emit in one chunk
+    system_prompt = "\n\n".join(m["content"] for m in messages if m.get("role") == "system")
+    user_prompt = "\n\n".join(
+        f"{m.get('role', 'user').upper()}: {m['content']}"
+        for m in messages
+        if m.get("role") != "system"
+    )
+    res = await generate_ai_json(
+        system_prompt + '\nReturn JSON: {"reply": "..."}',
+        user_prompt,
+    )
+    text = res.get("reply") or res.get("text") or ""
+    if text:
+        yield text
+
+
+async def _stream_openai_chat(messages: List[Dict[str, str]], model_name: str) -> AsyncIterator[str]:
+    base_url = (BASE_URL or "https://api.openai.com/v1").rstrip("/")
+    payload: Dict[str, Any] = {
+        "model": model_name,
+        "messages": messages,
+        "temperature": 0.7,
+        "max_tokens": 2048,
+        "stream": True,
+    }
+    stream_timeout = httpx.Timeout(connect=10.0, read=max(TIMEOUT, 90.0), write=15.0, pool=10.0)
+    async with httpx.AsyncClient(timeout=stream_timeout) as client:
+        async with client.stream(
+            "POST",
+            f"{base_url}/chat/completions",
+            headers={
+                "Authorization": f"Bearer {API_KEY}",
+                "Content-Type": "application/json",
+                "Accept": "text/event-stream",
+            },
+            json=payload,
+        ) as response:
+            if response.status_code == 401:
+                raise AIError("Invalid API key. Please check your AI_API_KEY.")
+            if response.status_code == 429:
+                body = (await response.aread()).decode("utf-8", errors="replace")
+                detail = ""
+                try:
+                    detail = json.loads(body).get("error", {}).get("message", "")
+                except Exception:
+                    pass
+                raise AIError(detail or f"Rate limited on {model_name} (429).")
+            if response.status_code != 200:
+                body = (await response.aread()).decode("utf-8", errors="replace")
+                logger.error(f"OpenAI stream error {response.status_code}: {body[:300]}")
+                raise AIError(f"AI provider returned error {response.status_code}.")
+
+            async for line in response.aiter_lines():
+                if not line:
+                    continue
+                if not line.startswith("data:"):
+                    continue
+                data_str = line[5:].strip()
+                if not data_str or data_str == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(data_str)
+                except json.JSONDecodeError:
+                    continue
+                if "error" in chunk:
+                    msg = (chunk.get("error") or {}).get("message") or "Streaming error"
+                    raise AIError(msg)
+                choices = chunk.get("choices") or []
+                if choices:
+                    delta = (choices[0].get("delta") or {}).get("content")
+                    if delta:
+                        yield delta

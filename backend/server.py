@@ -23,7 +23,8 @@ from .database import (
     init_db, get_active_concept, get_suggested_concept, get_concept,
     create_concept, update_concept_status, get_mastered_concepts, get_sparks,
     create_spark, update_spark_status, get_graph_data, get_profile,
-    update_profile, get_latest_batch_proposals, archive_unselected_batch_proposals
+    update_profile, get_latest_batch_proposals, archive_unselected_batch_proposals,
+    get_session_messages
 )
 from .ai import get_ai_status, AIError, fallback_semantic_vector
 from .auth import register_user, login_user, get_current_user_token, get_user_count
@@ -32,7 +33,11 @@ from .engine import (
     generate_dynamic_learning_prompt, generate_active_session_package, save_topic_as_spark,
     complete_session_with_coexplored, get_learning_prompt,
     generate_dynamic_starter_cards, select_starter_topic,
-    create_concept_from_user_thought, schedule_spark_embedding
+    create_concept_from_user_thought, schedule_spark_embedding,
+    stream_rabbit_hole_turn, find_related_concepts_for_concept,
+    pick_random_incursion_pair, trigger_incursion,
+    generate_paradox_puzzle, adopt_paradox_as_session,
+    schedule_background_batch_pregen, _parse_concept_chips
 )
 from .prompts import load_prompts
 
@@ -101,6 +106,23 @@ class ProfileUpdateRequest(BaseModel):
     language: Optional[str] = None
     form_of_address: Optional[str] = None
 
+class ChatTurnRequest(BaseModel):
+    message: str = ""
+    mode: str = "free"
+
+class IncursionRequest(BaseModel):
+    world_a: str
+    world_b: str
+
+class ParadoxAdoptRequest(BaseModel):
+    question: str
+    options: List[str] = Field(default_factory=list)
+    correct_index: int = 0
+    reveal_title: str
+    domain: str = "General"
+    reveal_explanation: str
+    chips: List[str] = Field(default_factory=list)
+
 
 # ─── Auth Routes ───
 
@@ -141,6 +163,10 @@ async def get_app_state(username: str = Depends(get_current_user_token)):
     sparks = get_sparks(status="inbox", limit=50)
     profile = get_profile()
 
+    messages = []
+    chips = []
+    related_concepts = []
+
     if active:
         state = "CONCEPT_ACTIVE"
         concept = active
@@ -150,10 +176,17 @@ async def get_app_state(username: str = Depends(get_current_user_token)):
                 pkg = await generate_active_session_package(active["id"])
                 concept = pkg.get("concept") or concept
                 prompt = pkg.get("prompt") or get_learning_prompt(active["id"])
+                chips = pkg.get("chips") or _parse_concept_chips(concept)
             except Exception:
                 prompt = get_learning_prompt(active["id"])
+                chips = _parse_concept_chips(concept)
         else:
             prompt = get_learning_prompt(active["id"])
+            chips = _parse_concept_chips(concept)
+        messages = get_session_messages(active["id"], limit=60)
+        if messages and messages[-1].get("chips"):
+            chips = messages[-1]["chips"]
+        related_concepts = find_related_concepts_for_concept(concept, top_k=3)
     elif batch_proposals:
         state = "CONCEPT_SUGGESTED"
         concept = batch_proposals.get("adjacent") or list(batch_proposals.values())[0]
@@ -172,6 +205,9 @@ async def get_app_state(username: str = Depends(get_current_user_token)):
         "username": username,
         "concept": concept,
         "prompt": prompt,
+        "messages": messages,
+        "chips": chips,
+        "related_concepts": related_concepts,
         "batch_proposals": batch_proposals,
         "sparks_count": len(sparks),
         "mastered_count": len(mastered),
@@ -272,6 +308,9 @@ async def select_starter_concept(req: SelectStarterTopicRequest, username: str =
         return {
             "concept": pkg.get("concept") or get_concept(concept["id"]),
             "prompt": pkg.get("prompt", ""),
+            "chips": pkg.get("chips", []),
+            "related_concepts": pkg.get("related_concepts", []),
+            "messages": [],
             "state": "CONCEPT_ACTIVE"
         }
     except Exception as e:
@@ -291,8 +330,119 @@ async def accept_concept(concept_id: int, username: str = Depends(get_current_us
     return {
         "concept": pkg.get("concept") or get_concept(concept_id),
         "prompt": pkg.get("prompt", ""),
+        "chips": pkg.get("chips", []),
+        "related_concepts": pkg.get("related_concepts", []),
+        "messages": get_session_messages(concept_id, limit=60),
         "state": "CONCEPT_ACTIVE"
     }
+
+
+@app.post("/api/topics/{concept_id}/chat/stream")
+async def stream_topic_chat(
+    concept_id: int,
+    req: ChatTurnRequest,
+    username: str = Depends(get_current_user_token),
+):
+    """Stream a built-in Rabbit-Hole exploration response over SSE."""
+    ai_status = get_ai_status()
+    if not ai_status["configured"]:
+        raise HTTPException(status_code=400, detail="AI is not configured.")
+    if not req.message.strip() and req.mode == "free":
+        raise HTTPException(status_code=400, detail="Message cannot be empty.")
+
+    return StreamingResponse(
+        stream_rabbit_hole_turn(concept_id, req.message, mode=req.mode),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@app.get("/api/topics/{concept_id}/thread")
+async def get_topic_thread(concept_id: int, username: str = Depends(get_current_user_token)):
+    """Fetch a concept along with its saved Rabbit-Hole conversation, essence, chips, and related graph nodes."""
+    concept = get_concept(concept_id)
+    if not concept:
+        raise HTTPException(status_code=404, detail="Concept not found")
+    msgs = get_session_messages(concept_id, limit=80)
+    chips = (msgs[-1].get("chips") if msgs and msgs[-1].get("chips") else _parse_concept_chips(concept))
+    return {
+        "concept": concept,
+        "messages": msgs,
+        "chips": chips,
+        "related_concepts": find_related_concepts_for_concept(concept, top_k=3),
+        "prompt": get_learning_prompt(concept_id),
+    }
+
+
+@app.post("/api/topics/{concept_id}/reopen")
+async def reopen_topic_session(concept_id: int, username: str = Depends(get_current_user_token)):
+    """Re-activate a past concept to continue exploring its Rabbit-Hole thread."""
+    concept = get_concept(concept_id)
+    if not concept:
+        raise HTTPException(status_code=404, detail="Concept not found")
+    # Put any currently active concept back into mastered/proposed cleanly without losing data
+    current_active = get_active_concept()
+    if current_active and current_active["id"] != concept_id:
+        update_concept_status(current_active["id"], "mastered" if current_active.get("mastered_at") else "proposed_unselected")
+    update_concept_status(concept_id, "active")
+    msgs = get_session_messages(concept_id, limit=80)
+    chips = (msgs[-1].get("chips") if msgs and msgs[-1].get("chips") else _parse_concept_chips(concept))
+    return {
+        "concept": get_concept(concept_id),
+        "messages": msgs,
+        "chips": chips,
+        "related_concepts": find_related_concepts_for_concept(concept, top_k=3),
+        "prompt": get_learning_prompt(concept_id),
+        "state": "CONCEPT_ACTIVE",
+    }
+
+
+# ─── Inkursja (World Collision Mode) ───
+
+@app.get("/api/incursion/random-pair")
+async def get_random_incursion_pair(username: str = Depends(get_current_user_token)):
+    return pick_random_incursion_pair()
+
+
+@app.post("/api/incursion")
+async def run_incursion(req: IncursionRequest, username: str = Depends(get_current_user_token)):
+    ai_status = get_ai_status()
+    if not ai_status["configured"]:
+        raise HTTPException(status_code=400, detail="AI is not configured.")
+    if not req.world_a.strip() or not req.world_b.strip():
+        raise HTTPException(status_code=400, detail="Both worlds are required for an Incursion.")
+    try:
+        return await trigger_incursion(req.world_a, req.world_b)
+    except Exception as e:
+        logger.exception("Error triggering Incursion")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ─── Paradoks (Break Intuition Mode) ───
+
+@app.post("/api/paradox")
+async def create_paradox_puzzle(username: str = Depends(get_current_user_token)):
+    ai_status = get_ai_status()
+    if not ai_status["configured"]:
+        raise HTTPException(status_code=400, detail="AI is not configured.")
+    try:
+        return await generate_paradox_puzzle()
+    except Exception as e:
+        logger.exception("Error generating Paradox puzzle")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/paradox/adopt")
+async def adopt_paradox_route(req: ParadoxAdoptRequest, username: str = Depends(get_current_user_token)):
+    try:
+        return await adopt_paradox_as_session(req.model_dump())
+    except Exception as e:
+        logger.exception("Error adopting Paradox as session")
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/api/topics/{concept_id}/dynamic-prompt")
@@ -307,6 +457,7 @@ async def abandon_concept(concept_id: int, username: str = Depends(get_current_u
     if not concept:
         raise HTTPException(status_code=404, detail="Concept not found")
     update_concept_status(concept_id, "abandoned")
+    schedule_background_batch_pregen()
     return {"state": "NO_CONCEPT", "status": "abandoned"}
 
 
@@ -481,10 +632,13 @@ async def create_topic_from_thought_route(req: CustomThoughtColdStartRequest, us
         profile = get_profile()
         target_lang = req.language or profile.get("language", "pl")
         concept = await create_concept_from_user_thought(req.thought, language=target_lang)
-        prompt = await generate_dynamic_learning_prompt(concept["id"])
+        pkg = await generate_active_session_package(concept["id"])
         return {
-            "concept": concept,
-            "prompt": prompt,
+            "concept": pkg.get("concept") or concept,
+            "prompt": pkg.get("prompt", ""),
+            "chips": pkg.get("chips", []),
+            "related_concepts": pkg.get("related_concepts", []),
+            "messages": [],
             "state": "CONCEPT_ACTIVE"
         }
     except Exception as e:

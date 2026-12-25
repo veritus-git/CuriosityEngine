@@ -123,11 +123,24 @@
         -webkit-overflow-scrolling: touch;
     }
 
-    /* Compact Native Topbar */
+    /* --- 60 FPS Mobile GPU Optimization (Zero heavy blur/orb repaints) --- */
+    .ambient-orb {
+        display: none !important;
+    }
+
+    body {
+        background: radial-gradient(circle at 50% 0%, var(--vector-accent-subtle, rgba(99, 102, 241, 0.12)) 0%, var(--bg-deep) 52%);
+        background-color: var(--bg-deep);
+    }
+
+    /* Compact Native Topbar (solid-tinted surface avoids blur repaint jank) */
     .topbar {
         padding: calc(0.6rem + env(safe-area-inset-top)) 1rem 0.6rem 1rem !important;
         min-height: 54px;
         gap: 0.5rem;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background: rgba(10, 10, 18, 0.96) !important;
     }
 
     .topbar__left {
@@ -198,7 +211,7 @@
         font-size: 0.92rem;
     }
 
-    /* --- Native Bottom Tab Bar --- */
+    /* --- Native Bottom Tab Bar (60 FPS solid-tinted, no heavy blur repaint) --- */
     .mobile-bottom-nav {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
@@ -207,12 +220,10 @@
         right: 0;
         bottom: 0;
         z-index: 60;
-        background: rgba(10, 10, 18, 0.92);
-        backdrop-filter: blur(22px);
-        -webkit-backdrop-filter: blur(22px);
+        background: rgba(10, 10, 18, 0.97);
         border-top: 1px solid rgba(255, 255, 255, 0.09);
         padding: 0.4rem 0.35rem calc(0.45rem + env(safe-area-inset-bottom)) 0.35rem;
-        box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+        box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.4);
     }
 
     .mobile-bottom-nav[hidden] {
@@ -734,50 +745,66 @@
         font-size: 0.85rem !important;
     }
 
-    /* --- 6. Dashboard Stage 2: Active Focus Reading Mode --- */
+    /* --- 6. Dashboard Stage 2: Native Inline Focus + Rabbit-Hole (Zero Scroll-Jacking!) --- */
     body[data-focus-active] .main {
         mask-image: none !important;
         -webkit-mask-image: none !important;
     }
 
     .focus-sticky-hero {
-        top: calc(64px + env(safe-area-inset-top)) !important;
-        transform: none !important;
-        padding: 0.85rem 1rem 0.5rem 1rem !important;
-    }
-
-    .focus-hero-inner {
-        max-width: 100% !important;
-    }
-
-    .focus-domain-tag {
-        font-size: 0.78rem !important;
-        letter-spacing: 0.1em !important;
-        white-space: normal !important;
-        margin-bottom: 0.4rem !important;
-    }
-
-    .focus-hero__title {
-        font-size: clamp(1.65rem, 6.8vw, 2.25rem) !important;
-        line-height: 1.16 !important;
-        word-break: break-word;
-    }
-
-    .focus-scroll-cue {
         display: none !important;
     }
 
+    .focus-inline-header {
+        display: flex !important;
+    }
+
     .focus-article-wrap {
-        margin-top: var(--mobile-hero-offset, 145px) !important;
-        padding-top: 0.75rem !important;
-        padding-bottom: 2rem !important;
+        margin-top: 0 !important;
+        padding-top: 0.35rem !important;
+        padding-bottom: 1.5rem !important;
         transform: none !important;
     }
 
     .focus-article {
         font-size: 1rem !important;
-        line-height: 1.75 !important;
-        gap: 1rem !important;
+        line-height: 1.72 !important;
+        gap: 0.9rem !important;
+    }
+
+    .rh-msg--user .rh-msg__bubble {
+        max-width: 92%;
+        font-size: 0.94rem;
+    }
+
+    .rh-msg--assistant .rh-msg__bubble {
+        font-size: 0.98rem;
+        line-height: 1.72;
+    }
+
+    .rh-chip {
+        width: 100%;
+        padding: 0.65rem 0.9rem;
+        font-size: 0.88rem;
+    }
+
+    .rh-composer {
+        padding: 0.32rem 0.38rem 0.32rem 0.95rem;
+    }
+
+    .rh-composer__send {
+        height: 42px;
+        padding: 0 1.05rem;
+    }
+
+    .incursion-inputs-row {
+        grid-template-columns: 1fr !important;
+        gap: 0.45rem !important;
+    }
+
+    .incursion-cross {
+        padding: 0 !important;
+        font-size: 1rem;
     }
 
     .focus-article .article-h2,

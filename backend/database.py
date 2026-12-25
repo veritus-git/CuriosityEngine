@@ -58,6 +58,18 @@ def init_db_schema(conn: sqlite3.Connection):
             FOREIGN KEY (target_concept_id) REFERENCES concepts(id)
         );
 
+        CREATE TABLE IF NOT EXISTS session_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            concept_id INTEGER NOT NULL,
+            role TEXT NOT NULL,
+            content TEXT NOT NULL,
+            chips_json TEXT DEFAULT '[]',
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (concept_id) REFERENCES concepts(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_session_messages_concept ON session_messages(concept_id, id);
+
         CREATE TABLE IF NOT EXISTS user_cognitive_profile (
             id INTEGER PRIMARY KEY CHECK (id = 1),
             learning_style TEXT DEFAULT 'top-down_analogical',
@@ -74,7 +86,7 @@ def init_db_schema(conn: sqlite3.Connection):
         INSERT OR IGNORE INTO user_cognitive_profile (id) VALUES (1);
     """)
 
-    # Ensure onboarded, starter_cards_json, and form_of_address columns exist for existing dbs
+    # Ensure new columns exist on existing databases (backward-compatible migrations)
     cursor = conn.cursor()
     cursor.execute("PRAGMA table_info(user_cognitive_profile)")
     columns = [row[1] for row in cursor.fetchall()]
@@ -84,6 +96,17 @@ def init_db_schema(conn: sqlite3.Connection):
         cursor.execute("ALTER TABLE user_cognitive_profile ADD COLUMN starter_cards_json TEXT DEFAULT '[]'")
     if "form_of_address" not in columns:
         cursor.execute("ALTER TABLE user_cognitive_profile ADD COLUMN form_of_address TEXT DEFAULT 'neutral'")
+    if "daily_generated_date" not in columns:
+        cursor.execute("ALTER TABLE user_cognitive_profile ADD COLUMN daily_generated_date TEXT DEFAULT ''")
+
+    cursor.execute("PRAGMA table_info(concepts)")
+    concept_cols = [row[1] for row in cursor.fetchall()]
+    if "essence" not in concept_cols:
+        cursor.execute("ALTER TABLE concepts ADD COLUMN essence TEXT DEFAULT ''")
+    if "follow_up_chips" not in concept_cols:
+        cursor.execute("ALTER TABLE concepts ADD COLUMN follow_up_chips TEXT DEFAULT '[]'")
+    if "paradox_json" not in concept_cols:
+        cursor.execute("ALTER TABLE concepts ADD COLUMN paradox_json TEXT DEFAULT ''")
 
     # Auto-migration from legacy tables if present
     _migrate_legacy_data(conn)
@@ -281,6 +304,104 @@ def update_concept_embedding(concept_id: int, embedding: List[float], username: 
     conn.execute(
         "UPDATE concepts SET embedding = ? WHERE id = ?",
         (json.dumps(embedding), concept_id),
+    )
+    conn.commit()
+    conn.close()
+
+
+def update_concept_essence(concept_id: int, essence: str):
+    conn = get_connection()
+    conn.execute("UPDATE concepts SET essence = ? WHERE id = ?", (essence.strip(), concept_id))
+    conn.commit()
+    conn.close()
+
+
+def update_concept_chips(concept_id: int, chips: List[str]):
+    conn = get_connection()
+    conn.execute(
+        "UPDATE concepts SET follow_up_chips = ? WHERE id = ?",
+        (json.dumps(chips or [], ensure_ascii=False), concept_id),
+    )
+    conn.commit()
+    conn.close()
+
+
+def update_concept_paradox(concept_id: int, paradox: Dict[str, Any]):
+    conn = get_connection()
+    conn.execute(
+        "UPDATE concepts SET paradox_json = ? WHERE id = ?",
+        (json.dumps(paradox or {}, ensure_ascii=False), concept_id),
+    )
+    conn.commit()
+    conn.close()
+
+
+# ─── Session Messages (Built-in Rabbit-Hole Exploration Thread) ───
+
+def add_session_message(
+    concept_id: int,
+    role: str,
+    content: str,
+    chips: Optional[List[str]] = None,
+    username: Optional[str] = None,
+) -> Dict[str, Any]:
+    conn = get_connection(username_override=username)
+    cursor = conn.cursor()
+    chips_json = json.dumps(chips or [], ensure_ascii=False)
+    cursor.execute(
+        "INSERT INTO session_messages (concept_id, role, content, chips_json) VALUES (?, ?, ?, ?)",
+        (concept_id, role, content, chips_json),
+    )
+    msg_id = cursor.lastrowid
+    conn.commit()
+    row = cursor.execute("SELECT * FROM session_messages WHERE id = ?", (msg_id,)).fetchone()
+    conn.close()
+    return _format_session_message(dict(row)) if row else {}
+
+
+def get_session_messages(concept_id: int, limit: int = 80) -> List[Dict[str, Any]]:
+    conn = get_connection()
+    rows = conn.execute(
+        "SELECT * FROM session_messages WHERE concept_id = ? ORDER BY id ASC LIMIT ?",
+        (concept_id, limit),
+    ).fetchall()
+    conn.close()
+    return [_format_session_message(dict(r)) for r in rows]
+
+
+def _format_session_message(row: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        row["chips"] = json.loads(row.get("chips_json") or "[]")
+    except Exception:
+        row["chips"] = []
+    return row
+
+
+def get_mastered_concepts_with_embeddings(limit: int = 200) -> List[Dict[str, Any]]:
+    conn = get_connection()
+    rows = conn.execute(
+        "SELECT id, title, domain, summary, essence, embedding, mastered_at "
+        "FROM concepts WHERE status = 'mastered' AND embedding IS NOT NULL "
+        "ORDER BY mastered_at DESC, id DESC LIMIT ?",
+        (limit,),
+    ).fetchall()
+    conn.close()
+    res = []
+    for r in rows:
+        d = dict(r)
+        try:
+            d["embedding"] = json.loads(d["embedding"]) if d.get("embedding") else None
+        except Exception:
+            d["embedding"] = None
+        res.append(d)
+    return res
+
+
+def update_daily_generated_date(date_str: str, username: Optional[str] = None):
+    conn = get_connection(username_override=username)
+    conn.execute(
+        "UPDATE user_cognitive_profile SET daily_generated_date = ?, updated_at = datetime('now') WHERE id = 1",
+        (date_str,),
     )
     conn.commit()
     conn.close()

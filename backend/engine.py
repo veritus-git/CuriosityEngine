@@ -4,25 +4,36 @@ Coordinates vector-based matching, prompt generation, multi-concept parsing, and
 """
 
 import asyncio
+import json
 import logging
-from typing import Dict, Any, Optional, List
+import random
+import re
+from datetime import date
+from typing import Dict, Any, Optional, List, AsyncIterator, Tuple
 from .context import current_user
 from .database import (
-    create_concept, get_concept, get_active_concept, get_suggested_concept,
+    create_concept, get_concept, get_concept_by_title, get_active_concept, get_suggested_concept,
     update_concept_status, update_concept_intuitive_model, update_concept_embedding,
-    reject_all_suggested_concepts, get_mastered_concepts,
+    update_concept_essence, update_concept_chips, update_concept_paradox,
+    reject_all_suggested_concepts, get_mastered_concepts, get_mastered_concepts_with_embeddings,
     get_recent_concepts, get_all_concept_titles, get_sparks, update_spark_status,
     update_spark_embedding, create_spark, create_bridge, complete_multiconcept_session,
     get_profile, get_all_concepts_with_embeddings, get_sparks_with_embeddings,
-    get_previously_proposed_concepts
+    get_previously_proposed_concepts, add_session_message, get_session_messages,
+    update_daily_generated_date, get_latest_batch_proposals
 )
-from .ai import generate_ai_json, generate_embedding, fallback_semantic_vector, cosine_similarity, AIError
+from .ai import (
+    generate_ai_json, generate_embedding, fallback_semantic_vector,
+    cosine_similarity, stream_ai_chat, AIError
+)
 from .prompts import (
     build_generation_prompts, build_batch_generation_prompts,
     build_dynamic_prompt_synthesis_prompts, build_active_session_synthesis_prompts,
     build_multiconcept_parse_prompts, build_external_learning_prompt,
     build_cold_start_generation_prompts, build_direct_topic_prompts,
-    build_thought_to_concept_prompts, load_prompts
+    build_thought_to_concept_prompts, build_rabbit_hole_chat_messages,
+    build_session_essence_prompts, build_incursion_prompts, build_paradox_prompts,
+    load_prompts
 )
 
 logger = logging.getLogger("curiosity.engine")
@@ -139,6 +150,7 @@ async def generate_batch_concept_suggestions(
         schedule_concept_embedding(concept["id"], emb_text)
         results[v] = concept
 
+    update_daily_generated_date(date.today().isoformat())
     logger.info(f"Generated 4-vector batch proposals: {[c['title'] for c in results.values()]}")
     return results
 
@@ -191,9 +203,31 @@ async def generate_active_session_package(concept_id: int) -> Dict[str, Any]:
         )
 
     updated_concept = get_concept(concept_id)
+    # Default starter chips for immediate 1-tap Rabbit-Hole exploration
+    chips = _parse_concept_chips(updated_concept)
+    if not chips:
+        lang = profile.get("language", "pl") if profile else "pl"
+        chips = (
+            [
+                "Wyjaśnij to przez codzienną analogię",
+                "Co by się stało, gdyby złamać tę zasadę?",
+                "Pokaż zaskakujący przykład ze świata",
+            ]
+            if lang == "pl" else
+            [
+                "Explain with an everyday analogy",
+                "What if we broke this core rule?",
+                "Show a surprising real-world example",
+            ]
+        )
+        update_concept_chips(concept_id, chips)
+        updated_concept = get_concept(concept_id)
+
     return {
         "concept": updated_concept,
-        "prompt": prompt_text
+        "prompt": prompt_text,
+        "chips": chips,
+        "related_concepts": find_related_concepts_for_concept(updated_concept),
     }
 
 
@@ -435,48 +469,86 @@ async def complete_session_with_coexplored(
     notes: Optional[str] = None
 ) -> Dict[str, Any]:
     """
-    Complete active session. If user mentions co-explored side topics in freeform text,
-    parse them with AI and create linked nodes in the knowledge graph.
+    Complete active session. Automatically distills an 'Aha!' essence and side concepts
+    from the built-in Rabbit-Hole conversation (plus any optional manual reflection).
     """
     concept = get_concept(concept_id)
     if not concept:
         raise ValueError(f"Concept {concept_id} not found")
 
     profile = get_profile()
-    extra_concepts = []
+    extra_concepts: List[Dict[str, Any]] = []
+    essence_text = ""
 
+    messages = get_session_messages(concept_id, limit=40)
+    transcript = "\n".join(
+        f"{m['role'].upper()}: {m['content'][:500]}"
+        for m in messages
+    ).strip()
+
+    # 1. Auto-distill Essence + side concepts from conversation & intro
+    try:
+        sys_p, user_p = build_session_essence_prompts(
+            concept=concept,
+            transcript=transcript or (concept.get("intuitive_model") or concept.get("summary") or ""),
+            notes=notes or co_explored_text,
+            profile=profile,
+        )
+        parsed = await generate_ai_json(sys_p, user_p)
+        essence_text = (parsed.get("essence") or "").strip()
+        for it in parsed.get("concepts") or []:
+            if it.get("title") and it["title"].strip().lower() != concept["title"].strip().lower():
+                extra_concepts.append({
+                    "title": it["title"].strip(),
+                    "domain": it.get("domain", concept.get("domain", "general")),
+                    "summary": it.get("summary", ""),
+                    "reason": it.get("reason", "Discovered in Rabbit-Hole thread"),
+                })
+    except Exception as e:
+        logger.warning(f"Session essence synthesis notice: {e}")
+
+    # 2. Also parse explicit manual co-explored text if provided
     if co_explored_text and co_explored_text.strip():
         try:
             sys_prompt, user_prompt = build_multiconcept_parse_prompts(
                 raw_text=co_explored_text.strip(),
                 main_topic=concept["title"],
-                language=profile.get("language", "en")
+                language=profile.get("language", "pl"),
             )
             parsed = await generate_ai_json(sys_prompt, user_prompt)
-            items = parsed.get("concepts", [])
-            for it in items:
-                if it.get("title") and it["title"].lower() != concept["title"].lower():
+            seen = {c["title"].lower() for c in extra_concepts}
+            for it in parsed.get("concepts", []):
+                t = (it.get("title") or "").strip()
+                if t and t.lower() != concept["title"].lower() and t.lower() not in seen:
+                    seen.add(t.lower())
                     extra_concepts.append({
-                        "title": it["title"].strip(),
+                        "title": t,
                         "domain": it.get("domain", concept.get("domain", "general")),
                         "summary": it.get("summary", ""),
-                        "reason": it.get("reason", "Co-explored in session")
+                        "reason": it.get("reason", "Co-explored in session"),
                     })
         except Exception as e:
             logger.warning(f"Co-explored concept parsing notice: {e}")
 
+    if essence_text:
+        update_concept_essence(concept_id, essence_text)
+
     result = complete_multiconcept_session(
         active_concept_id=concept_id,
-        extra_concepts=extra_concepts,
-        notes=notes
+        extra_concepts=extra_concepts[:4],
+        notes=notes,
     )
+    result["essence"] = essence_text
 
-    # Schedule background embeddings for newly created co-explored concepts
+    # Schedule background bge-m3 embeddings for newly created co-explored concepts
     for cid in result.get("co_explored_ids", []):
         c = get_concept(cid)
         if c and not c.get("embedding"):
             emb_text = f"{c['title']} {c.get('domain', '')} {c.get('summary', '')}"
             schedule_concept_embedding(cid, emb_text)
+
+    # Pre-generate next batch in background so user's next open is instant
+    schedule_background_batch_pregen()
 
     return result
 
@@ -512,4 +584,372 @@ async def generate_dynamic_starter_cards(
 
     prompts = load_prompts(lang)
     return prompts.get("cold_start_cards", [])
+
+
+# ─── Semantic RAG (bge-m3) ───
+
+def _parse_concept_chips(concept: Optional[Dict[str, Any]]) -> List[str]:
+    if not concept:
+        return []
+    raw = concept.get("follow_up_chips")
+    if isinstance(raw, list):
+        return [str(x) for x in raw if x]
+    if isinstance(raw, str) and raw.strip():
+        try:
+            arr = json.loads(raw)
+            if isinstance(arr, list):
+                return [str(x) for x in arr if x]
+        except Exception:
+            pass
+    return []
+
+
+def find_related_concepts_for_concept(
+    concept: Optional[Dict[str, Any]],
+    top_k: int = 3,
+    min_sim: float = 0.40,
+) -> List[Dict[str, Any]]:
+    """Use stored bge-m3 embeddings to find semantically overlapping mastered concepts."""
+    if not concept:
+        return []
+    raw_emb = concept.get("embedding")
+    if isinstance(raw_emb, str):
+        try:
+            vec = json.loads(raw_emb)
+        except Exception:
+            vec = None
+    elif isinstance(raw_emb, list):
+        vec = raw_emb
+    else:
+        vec = None
+
+    if not vec or len(vec) < 16:
+        return []
+
+    mastered = get_mastered_concepts_with_embeddings(limit=200)
+    scored: List[Tuple[float, Dict[str, Any]]] = []
+    for m in mastered:
+        if m["id"] == concept.get("id"):
+            continue
+        m_vec = m.get("embedding")
+        if not m_vec or len(m_vec) != len(vec):
+            continue
+        sim = cosine_similarity(vec, m_vec)
+        if sim >= min_sim:
+            scored.append((sim, {
+                "id": m["id"],
+                "title": m["title"],
+                "domain": m.get("domain", ""),
+                "summary": m.get("summary", ""),
+                "essence": m.get("essence", ""),
+                "similarity": round(sim, 3),
+            }))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [item for _, item in scored[:top_k]]
+
+
+# ─── Built-in Rabbit-Hole Streaming Chat ───
+
+_CHIPS_START = "<<<CHIPS>>>"
+_CHIPS_END = "<<<END_CHIPS>>>"
+
+
+def _extract_chips_from_reply(full_text: str) -> Tuple[str, List[str]]:
+    idx = full_text.find(_CHIPS_START)
+    if idx == -1:
+        return full_text.strip(), []
+    clean_body = full_text[:idx].strip()
+    rest = full_text[idx + len(_CHIPS_START):]
+    end_idx = rest.find(_CHIPS_END)
+    raw_json = rest[:end_idx].strip() if end_idx != -1 else rest.strip()
+    chips: List[str] = []
+    try:
+        parsed = json.loads(raw_json)
+        if isinstance(parsed, list):
+            chips = [str(c).strip() for c in parsed if str(c).strip()][:4]
+    except Exception:
+        # Fallback: extract quoted strings
+        found = re.findall(r'"([^"]{3,80})"', raw_json)
+        chips = found[:4]
+    return clean_body, chips
+
+
+async def stream_rabbit_hole_turn(
+    concept_id: int,
+    user_message: str,
+    mode: str = "free",
+) -> AsyncIterator[str]:
+    """
+    Stream a live SSE Rabbit-Hole turn (`event: delta`, `event: done`, `event: error`),
+    holding back the trailing <<<CHIPS>>> block so users see clean live prose.
+    """
+    concept = get_concept(concept_id)
+    if not concept:
+        yield f"event: error\ndata: {json.dumps({'error': 'Concept not found'})}\n\n"
+        return
+
+    username = current_user.get()
+    profile = get_profile()
+    lang = profile.get("language", "pl")
+    history = get_session_messages(concept_id, limit=30)
+    related = find_related_concepts_for_concept(concept, top_k=3)
+
+    # Display text for mode-only taps
+    display_user_msg = (user_message or "").strip()
+    if not display_user_msg and mode != "free":
+        prompts_data = load_prompts(lang)
+        display_user_msg = prompts_data.get("rabbit_hole_chat", {}).get("mode_hints", {}).get(mode, mode)
+
+    # Save user turn immediately
+    user_row = add_session_message(concept_id, "user", display_user_msg, username=username)
+    yield f"event: user_saved\ndata: {json.dumps({'message': user_row}, ensure_ascii=False)}\n\n"
+
+    llm_messages = build_rabbit_hole_chat_messages(
+        concept=concept,
+        history_messages=history,
+        user_message=user_message,
+        mode=mode,
+        related_concepts=related,
+        profile=profile,
+    )
+
+    full_buffer = ""
+    emitted_len = 0
+    marker_seen = False
+    hold_tail = len(_CHIPS_START) + 2
+
+    try:
+        async for delta in stream_ai_chat(llm_messages):
+            full_buffer += delta
+            if marker_seen:
+                continue
+            m_idx = full_buffer.find(_CHIPS_START)
+            if m_idx != -1:
+                marker_seen = True
+                to_send = full_buffer[emitted_len:m_idx]
+                if to_send:
+                    emitted_len = m_idx
+                    yield f"event: delta\ndata: {json.dumps({'delta': to_send}, ensure_ascii=False)}\n\n"
+            else:
+                safe_end = max(emitted_len, len(full_buffer) - hold_tail)
+                if safe_end > emitted_len:
+                    to_send = full_buffer[emitted_len:safe_end]
+                    emitted_len = safe_end
+                    yield f"event: delta\ndata: {json.dumps({'delta': to_send}, ensure_ascii=False)}\n\n"
+
+        # Flush any remaining clean text if marker never appeared
+        clean_body, chips = _extract_chips_from_reply(full_buffer)
+        if not marker_seen and len(clean_body) > emitted_len:
+            rem = clean_body[emitted_len:]
+            if rem:
+                yield f"event: delta\ndata: {json.dumps({'delta': rem}, ensure_ascii=False)}\n\n"
+
+        if not chips:
+            chips = (
+                [
+                    "Pokaż konkretny przykład z życia",
+                    "Jak to działa pod maską?",
+                    "Co by było, gdyby odwrócić tę zasadę?",
+                ]
+                if lang == "pl" else
+                [
+                    "Show a vivid real-world example",
+                    "How does this work under the hood?",
+                    "What if we flipped this rule?",
+                ]
+            )
+
+        assistant_row = add_session_message(
+            concept_id, "assistant", clean_body, chips=chips, username=username
+        )
+        update_concept_chips(concept_id, chips)
+
+        yield f"event: done\ndata: {json.dumps({'message': assistant_row, 'chips': chips, 'related_concepts': related}, ensure_ascii=False)}\n\n"
+    except Exception as e:
+        logger.warning(f"Rabbit-Hole stream error on concept {concept_id}: {e}")
+        yield f"event: error\ndata: {json.dumps({'error': str(e)}, ensure_ascii=False)}\n\n"
+
+
+# ─── Inkursja (World Collision Mode) ───
+
+_DEFAULT_INCURSION_WORLDS_PL = [
+    "Teoria gier", "Kolonia mrówek", "Czarne dziury", "Muzyka i harmonia",
+    "Kryptografia", "Kompresja wideo", "Ewolucja biologiczna", "Ekonomia behawioralna",
+    "Architektura gotycka", "Sieci neuronowe", "Układ odpornościowy", "Termodynamika",
+    "Językoznawstwo", "Algorytmy routingu", "Pamięć ludzka", "Teoria chaosu",
+]
+_DEFAULT_INCURSION_WORLDS_EN = [
+    "Game Theory", "Ant Colonies", "Black Holes", "Musical Harmony",
+    "Cryptography", "Video Compression", "Biological Evolution", "Behavioral Economics",
+    "Gothic Architecture", "Neural Networks", "Immune System", "Thermodynamics",
+    "Linguistics", "Internet Routing", "Human Memory", "Chaos Theory",
+]
+
+
+def pick_random_incursion_pair() -> Dict[str, str]:
+    """
+    Pick two maximally distant concepts from the user's Constellation using bge-m3 embeddings,
+    or a curated surprising pair if the user has fewer than 2 mastered concepts.
+    """
+    profile = get_profile()
+    lang = profile.get("language", "pl")
+    mastered = get_mastered_concepts_with_embeddings(limit=80)
+
+    if len(mastered) >= 2:
+        # Try to find a pair with lowest cosine similarity (most distant worlds!)
+        candidates = [m for m in mastered if m.get("embedding")]
+        if len(candidates) >= 2:
+            pairs = []
+            sample = candidates[:25]
+            for i in range(len(sample)):
+                for j in range(i + 1, len(sample)):
+                    va, vb = sample[i]["embedding"], sample[j]["embedding"]
+                    if len(va) == len(vb):
+                        pairs.append((cosine_similarity(va, vb), sample[i]["title"], sample[j]["title"]))
+            if pairs:
+                pairs.sort(key=lambda x: x[0])
+                top_distant = pairs[: min(5, len(pairs))]
+                _, wa, wb = random.choice(top_distant)
+                return {"world_a": wa, "world_b": wb}
+        a, b = random.sample(mastered, 2)
+        return {"world_a": a["title"], "world_b": b["title"]}
+
+    pool = _DEFAULT_INCURSION_WORLDS_PL if lang == "pl" else _DEFAULT_INCURSION_WORLDS_EN
+    wa, wb = random.sample(pool, 2)
+    return {"world_a": wa, "world_b": wb}
+
+
+async def trigger_incursion(world_a: str, world_b: str) -> Dict[str, Any]:
+    """Collide two worlds into an active Incursion exploration session."""
+    profile = get_profile()
+    lang = profile.get("language", "pl")
+    reject_all_suggested_concepts(new_status="proposed_unselected")
+
+    sys_p, user_p = build_incursion_prompts(world_a, world_b, profile=profile)
+    parsed = await generate_ai_json(sys_p, user_p)
+
+    title = (parsed.get("topic") or f"{world_a} × {world_b}").strip()
+    domain = (parsed.get("domain") or ("Inkursja" if lang == "pl" else "Incursion")).strip()
+    summary = (parsed.get("short_reason") or f"{world_a} × {world_b}").strip()
+    rich_intro = (parsed.get("rich_intro") or summary).strip()
+    chips = [str(c).strip() for c in (parsed.get("chips") or []) if str(c).strip()][:4]
+
+    emb_text = f"{title} {domain} {world_a} {world_b} {summary}"
+    concept = create_concept(
+        title=title,
+        domain=domain,
+        summary=summary,
+        intuitive_model=rich_intro,
+        difficulty=profile.get("grounding_level", "builder"),
+        status="active",
+        embedding=fallback_semantic_vector(emb_text),
+        source_mode="incursion",
+    )
+    if chips:
+        update_concept_chips(concept["id"], chips)
+    schedule_concept_embedding(concept["id"], emb_text)
+
+    # Link to source concepts in graph if they exist
+    for w in (world_a, world_b):
+        existing = get_concept_by_title(w)
+        if existing and existing["id"] != concept["id"]:
+            create_bridge(existing["id"], concept["id"], bridge_type="incursion", logical_reason=summary)
+
+    updated = get_concept(concept["id"])
+    return {
+        "concept": updated,
+        "chips": chips,
+        "messages": [],
+        "related_concepts": find_related_concepts_for_concept(updated),
+        "prompt": get_learning_prompt(concept["id"]),
+        "state": "CONCEPT_ACTIVE",
+    }
+
+
+# ─── Paradoks (Break Intuition Mode) ───
+
+async def generate_paradox_puzzle() -> Dict[str, Any]:
+    profile = get_profile()
+    avoid = get_all_concept_titles()[:40]
+    sys_p, user_p = build_paradox_prompts(avoid_titles=avoid, profile=profile)
+    parsed = await generate_ai_json(sys_p, user_p)
+    options = parsed.get("options") or []
+    if len(options) < 2:
+        raise AIError("AI returned incomplete paradox options.")
+    return {
+        "question": (parsed.get("question") or "").strip(),
+        "options": [str(o).strip() for o in options[:4]],
+        "correct_index": int(parsed.get("correct_index", 0)) % len(options[:4]),
+        "reveal_title": (parsed.get("reveal_title") or "Paradoks").strip(),
+        "domain": (parsed.get("domain") or "General").strip(),
+        "reveal_explanation": (parsed.get("reveal_explanation") or "").strip(),
+        "chips": [str(c).strip() for c in (parsed.get("chips") or []) if str(c).strip()][:4],
+    }
+
+
+async def adopt_paradox_as_session(paradox: Dict[str, Any]) -> Dict[str, Any]:
+    profile = get_profile()
+    reject_all_suggested_concepts(new_status="proposed_unselected")
+
+    title = (paradox.get("reveal_title") or "Paradoks").strip()
+    domain = (paradox.get("domain") or "General").strip()
+    summary = (paradox.get("question") or "").strip()
+    rich_intro = (paradox.get("reveal_explanation") or summary).strip()
+    chips = [str(c).strip() for c in (paradox.get("chips") or []) if str(c).strip()][:4]
+
+    emb_text = f"{title} {domain} {summary}"
+    concept = create_concept(
+        title=title,
+        domain=domain,
+        summary=summary,
+        intuitive_model=rich_intro,
+        difficulty=profile.get("grounding_level", "builder"),
+        status="active",
+        embedding=fallback_semantic_vector(emb_text),
+        source_mode="paradox",
+    )
+    update_concept_paradox(concept["id"], paradox)
+    if chips:
+        update_concept_chips(concept["id"], chips)
+    schedule_concept_embedding(concept["id"], emb_text)
+
+    updated = get_concept(concept["id"])
+    return {
+        "concept": updated,
+        "chips": chips,
+        "messages": [],
+        "related_concepts": find_related_concepts_for_concept(updated),
+        "prompt": get_learning_prompt(concept["id"]),
+        "state": "CONCEPT_ACTIVE",
+    }
+
+
+# ─── Background Daily Batch Pre-Generation ───
+
+_pregen_inflight: set = set()
+
+
+def schedule_background_batch_pregen() -> None:
+    """Quietly pre-generate next 4-vector proposals in the background so next open is instant."""
+    username = current_user.get()
+    if username in _pregen_inflight:
+        return
+
+    async def _job():
+        _pregen_inflight.add(username)
+        token = current_user.set(username)
+        try:
+            existing = get_latest_batch_proposals()
+            if existing and len(existing) >= 4:
+                return
+            await generate_batch_concept_suggestions(current_action="proposed_unselected")
+            logger.info(f"Pre-generated background daily proposals for user={username}")
+        except Exception as e:
+            logger.debug(f"Background batch pregen notice for {username}: {e}")
+        finally:
+            current_user.reset(token)
+            _pregen_inflight.discard(username)
+
+    _track_bg_task(_job())
 

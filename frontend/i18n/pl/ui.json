@@ -16,7 +16,8 @@
         "register_btn": "Zarejestruj się",
         "user_dashboard": "Panel wiedzy",
         "user_settings": "Ustawienia",
-        "user_logout": "Wyloguj się"
+        "user_logout": "Wyloguj się",
+        "incursion": "Inkursja"
     },
     "landing": {
         "badge": "Nowy Wymiar Ciekawości & Nauki",
@@ -213,7 +214,8 @@
     "history": {
         "title": "Archiwum Poznanych Pojęć",
         "back_btn": "← Wróć",
-        "empty": "Brak historii. Twoja podróż zaczyna się od pierwszego tematu."
+        "empty": "Brak historii. Twoja podróż zaczyna się od pierwszego tematu.",
+        "open_thread": "Otwórz rozmowę"
     },
     "settings": {
         "title": "Ustawienia",
@@ -240,5 +242,53 @@
         "yesterday": "wczoraj",
         "days_ago": "{n} dni temu",
         "locale": "pl-PL"
+    },
+    "chat": {
+        "section_title": "Królicza Nora",
+        "input_placeholder": "Zapytaj o cokolwiek albo kliknij trop poniżej...",
+        "send_btn": "Wyślij",
+        "thinking": "Łączę kropki...",
+        "chips_label": "Kierunki pogłębienia",
+        "save_spark_btn": "Zapisz jako Iskrę",
+        "saved_spark_toast": "✓ Zapisano trop w Schowku!",
+        "external_prompt_toggle": "Prompt do zewnętrznego AI",
+        "related_label": "Zazębia się z Twoją wiedzą:",
+        "essence_label": "Esencja (Aha!)",
+        "quick_simpler": "Prościej",
+        "quick_break": "Złam zasadę",
+        "quick_example": "Realny przykład",
+        "quick_connect": "Połącz z grafem",
+        "reopen_btn": "Wróć do rozmowy",
+        "empty_thread_hint": "Zadaj pierwsze pytanie albo stuknij jeden z tropów poniżej, żeby wejść głębiej.",
+        "finish_auto_hint": "AI samo wyciągnie esencję z Twojej rozmowy — pola poniżej są opcjonalne."
+    },
+    "incursion": {
+        "badge": "Inkursja",
+        "title": "Inkursja Światów",
+        "subtitle": "Zderz dwie odległe dziedziny lub pojęcia i odkryj ukryty mechanizm, który je łączy.",
+        "world_a_label": "Świat A",
+        "world_b_label": "Świat B",
+        "world_a_placeholder": "np. Teoria gier, Czarne dziury, Muzyka...",
+        "world_b_placeholder": "np. Kolonia mrówek, Kryptografia, Architektura...",
+        "random_btn": "Losuj zderzenie",
+        "collide_btn": "Wywołaj Inkursję",
+        "loading": "Zderzam dwa światy...",
+        "from_graph_hint": "Możesz wpisać dowolne dwa pojęcia albo kliknąć węzły z Twojej Konstelacji poniżej.",
+        "close_btn": "Zamknij"
+    },
+    "paradox": {
+        "btn_label": "Paradoks",
+        "badge": "Zniszcz Intuicję",
+        "loading": "Szukam paradoksu, który wywróci intuicję...",
+        "guess_prompt": "Jak obstawiasz? Wybierz jedną opcję:",
+        "hit_label": "Trafione — świetna intuicja!",
+        "miss_label": "Intuicja dała się nabrać — i właśnie w tym magia!",
+        "dive_btn": "Wejdź w Króliczą Norę →",
+        "next_btn": "Inny paradoks",
+        "close_btn": "Zamknij"
+    },
+    "daily": {
+        "badge": "Dzienna Dawka",
+        "pregenerated_hint": "Gotowe na dziś"
     }
 }

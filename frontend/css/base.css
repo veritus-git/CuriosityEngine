@@ -149,6 +149,46 @@ body[data-vector-theme="mental_fog"] {
     --bg-topbar: hsla(38, 10%, 6%, 0.6);
 }
 
+body[data-vector-theme="incursion"] {
+    --vector-accent: #e11d48;
+    --vector-accent-hover: #be123c;
+    --vector-accent-glow: rgba(225, 29, 72, 0.38);
+    --vector-accent-light: #fb7185;
+    --vector-accent-subtle: rgba(225, 29, 72, 0.14);
+
+    --accent: var(--vector-accent);
+    --accent-dim: var(--vector-accent-hover);
+
+    --accent-glow: rgba(225, 29, 72, 0.16);
+    --accent-glow-strong: rgba(225, 29, 72, 0.36);
+    --bg-deep: hsl(345, 22%, 4%);
+    --bg-base: hsl(345, 20%, 6%);
+    --bg-surface: hsl(345, 18%, 9%);
+    --bg-elevated: hsl(345, 18%, 12%);
+    --bg-hover: hsl(345, 18%, 17%);
+    --bg-topbar: hsla(345, 20%, 6%, 0.65);
+}
+
+body[data-vector-theme="paradox"] {
+    --vector-accent: #06b6d4;
+    --vector-accent-hover: #0891b2;
+    --vector-accent-glow: rgba(6, 182, 212, 0.38);
+    --vector-accent-light: #22d3ee;
+    --vector-accent-subtle: rgba(6, 182, 212, 0.14);
+
+    --accent: var(--vector-accent);
+    --accent-dim: var(--vector-accent-hover);
+
+    --accent-glow: rgba(6, 182, 212, 0.16);
+    --accent-glow-strong: rgba(6, 182, 212, 0.36);
+    --bg-deep: hsl(190, 22%, 4%);
+    --bg-base: hsl(190, 20%, 6%);
+    --bg-surface: hsl(190, 18%, 9%);
+    --bg-elevated: hsl(190, 18%, 12%);
+    --bg-hover: hsl(190, 18%, 17%);
+    --bg-topbar: hsla(190, 20%, 6%, 0.65);
+}
+
 /* --- Global Reset --- */
 *,
 *::before,

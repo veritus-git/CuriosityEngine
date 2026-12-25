@@ -560,3 +560,143 @@ def build_thought_to_concept_prompts(
 
     return system_prompt, user_msg
 
+
+def build_rabbit_hole_chat_messages(
+    concept: Dict[str, Any],
+    history_messages: List[Dict[str, Any]],
+    user_message: str,
+    mode: Optional[str] = None,
+    related_concepts: Optional[List[Dict[str, Any]]] = None,
+    profile: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, str]]:
+    """Build multi-turn chat messages for the built-in Rabbit-Hole exploration thread."""
+    lang = profile.get("language", "pl") if profile else "pl"
+    level = profile.get("grounding_level", "builder") if profile else "builder"
+    form_of_address = profile.get("form_of_address", "neutral") if profile else "neutral"
+    prompts = load_prompts(lang)
+
+    sys_template = _get(prompts, "rabbit_hole_chat", "system", default="")
+    lang_instruction = _get(prompts, "language_instruction", default="")
+    sys_prompt = sys_template.replace("{language_instruction}", lang_instruction)
+
+    grounding = _get_grounding_instruction(level, lang)
+    address_inst = _get_form_of_address_instruction(form_of_address, lang)
+
+    ctx_blocks = [
+        f"TOPIC: {concept.get('title', '')} ({concept.get('domain', 'General')})",
+        f"INITIAL HOOK:\n{(concept.get('intuitive_model') or concept.get('summary') or '')[:1400]}",
+        grounding,
+    ]
+    if address_inst:
+        ctx_blocks.append(address_inst)
+
+    if related_concepts:
+        rel_lines = [
+            f"- {r['title']} ({r.get('domain', '')}): {(r.get('essence') or r.get('summary') or '')[:140]}"
+            for r in related_concepts[:3]
+        ]
+        rel_header = (
+            "POWIĄZANE POJĘCIA Z KONSTELACJI UŻYTKOWNIKA (RAG — nawiązuj do nich naturalnie, gdy pasują):"
+            if lang == "pl" else
+            "RELATED CONCEPTS FROM USER'S CONSTELLATION (RAG — reference naturally when illuminating):"
+        )
+        ctx_blocks.append(rel_header + "\n" + "\n".join(rel_lines))
+
+    full_system = sys_prompt + "\n\n" + "\n\n".join(ctx_blocks)
+
+    messages: List[Dict[str, str]] = [{"role": "system", "content": full_system}]
+    for m in history_messages[-14:]:
+        role = m.get("role")
+        content = (m.get("content") or "").strip()
+        if role in ("user", "assistant") and content:
+            messages.append({"role": role, "content": content})
+
+    final_user = (user_message or "").strip()
+    if mode and mode != "free":
+        mode_hint = _get(prompts, "rabbit_hole_chat", "mode_hints", mode, default="")
+        if mode_hint:
+            final_user = f"{mode_hint}\n\n{final_user}".strip() if final_user else mode_hint
+
+    messages.append({"role": "user", "content": final_user})
+    return messages
+
+
+def build_session_essence_prompts(
+    concept: Dict[str, Any],
+    transcript: str,
+    notes: Optional[str] = None,
+    profile: Optional[Dict[str, Any]] = None,
+) -> tuple[str, str]:
+    lang = profile.get("language", "pl") if profile else "pl"
+    prompts = load_prompts(lang)
+    sys_prompt = _get(prompts, "session_essence", "system", default="")
+    lang_instruction = _get(prompts, "language_instruction", default="")
+    sys_prompt = sys_prompt.replace("{language_instruction}", lang_instruction)
+
+    user_tpl = _get(prompts, "session_essence", "user", default="")
+    user_msg = (
+        user_tpl
+        .replace("{topic}", concept.get("title", ""))
+        .replace("{domain}", concept.get("domain", "General"))
+        .replace("{intro}", (concept.get("intuitive_model") or concept.get("summary") or "")[:900])
+        .replace("{transcript}", transcript[:3500])
+        .replace("{notes}", notes or ("Brak" if lang == "pl" else "None"))
+    )
+    return sys_prompt, user_msg
+
+
+def build_incursion_prompts(
+    world_a: str,
+    world_b: str,
+    profile: Optional[Dict[str, Any]] = None,
+) -> tuple[str, str]:
+    lang = profile.get("language", "pl") if profile else "pl"
+    level = profile.get("grounding_level", "builder") if profile else "builder"
+    form_of_address = profile.get("form_of_address", "neutral") if profile else "neutral"
+    prompts = load_prompts(lang)
+
+    sys_prompt = _get(prompts, "incursion", "system", default="")
+    lang_instruction = _get(prompts, "language_instruction", default="")
+    sys_prompt = sys_prompt.replace("{language_instruction}", lang_instruction)
+
+    profile_ctx = "\n".join(filter(None, [
+        _get_grounding_instruction(level, lang),
+        _get_form_of_address_instruction(form_of_address, lang),
+    ]))
+    user_tpl = _get(prompts, "incursion", "user", default="")
+    user_msg = (
+        user_tpl
+        .replace("{world_a}", world_a.strip())
+        .replace("{world_b}", world_b.strip())
+        .replace("{profile_context}", profile_ctx)
+    )
+    return sys_prompt, user_msg
+
+
+def build_paradox_prompts(
+    avoid_titles: List[str],
+    profile: Optional[Dict[str, Any]] = None,
+) -> tuple[str, str]:
+    lang = profile.get("language", "pl") if profile else "pl"
+    level = profile.get("grounding_level", "builder") if profile else "builder"
+    form_of_address = profile.get("form_of_address", "neutral") if profile else "neutral"
+    prompts = load_prompts(lang)
+
+    sys_prompt = _get(prompts, "paradox", "system", default="")
+    lang_instruction = _get(prompts, "language_instruction", default="")
+    sys_prompt = sys_prompt.replace("{language_instruction}", lang_instruction)
+
+    domains = ", ".join((profile or {}).get("active_domains") or []) or ("Nauka, Technologia, Psychologia" if lang == "pl" else "Science, Tech, Psychology")
+    ctx = "\n".join(filter(None, [
+        f"Interests: {domains}",
+        _get_grounding_instruction(level, lang),
+        _get_form_of_address_instruction(form_of_address, lang),
+    ]))
+    user_tpl = _get(prompts, "paradox", "user", default="")
+    user_msg = (
+        user_tpl
+        .replace("{context}", ctx)
+        .replace("{avoid_titles}", ", ".join(avoid_titles[:40]) or "None")
+    )
+    return sys_prompt, user_msg
+
