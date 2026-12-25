@@ -668,6 +668,7 @@
         document.body.setAttribute('data-app-ready', 'true');
 
         const navLinks = $('#topbar-nav-links');
+        const mobileNav = $('#mobile-bottom-nav');
         const floatingBtn = $('#btn-floating-spark');
         const globalProgress = $('#onboarding-global-progress');
         const langSelect = $('#topbar-lang-select');
@@ -698,29 +699,54 @@
 
         if (viewName === 'LANDING') {
             if (navLinks) navLinks.hidden = true;
+            if (mobileNav) mobileNav.hidden = true;
             if (floatingBtn) floatingBtn.hidden = true;
             if (globalProgress) globalProgress.hidden = true;
             if (langSelect) langSelect.hidden = Boolean(token);
             restartHeroTypewriter();
         } else if (viewName === 'ONBOARDING') {
             if (navLinks) navLinks.hidden = true;
+            if (mobileNav) mobileNav.hidden = true;
             if (floatingBtn) floatingBtn.hidden = true;
             if (globalProgress) globalProgress.hidden = false;
             if (langSelect) langSelect.hidden = true;
             setWizardStep(0);
         } else if (viewName === 'COLD_START') {
             if (navLinks) navLinks.hidden = true;
+            if (mobileNav) mobileNav.hidden = true;
             if (floatingBtn) floatingBtn.hidden = true;
             if (globalProgress) globalProgress.hidden = true;
             if (langSelect) langSelect.hidden = true;
         } else {
             if (navLinks) navLinks.hidden = false;
+            if (mobileNav) mobileNav.hidden = false;
             if (floatingBtn) floatingBtn.hidden = false;
             if (globalProgress) globalProgress.hidden = true;
             if (langSelect) langSelect.hidden = true;
+            $$('#mobile-bottom-nav .mobile-nav-item[data-mobile-view]').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.mobileView === viewName);
+            });
         }
 
         updateTopbarAuthState();
+    }
+
+    function updateSparksNavBadge(count) {
+        const n = Number(count) || 0;
+        const desktopLabel = $('#nav-sparks-label');
+        if (desktopLabel) {
+            desktopLabel.textContent = t('nav.sparks', { n });
+        }
+        const mobileLabel = $('#mobile-nav-sparks-label');
+        if (mobileLabel) {
+            const raw = t('nav.sparks', { n });
+            mobileLabel.textContent = raw.replace(/\s*\(\d+\)\s*$/, '').trim();
+        }
+        const mobileBadge = $('#mobile-nav-sparks-badge');
+        if (mobileBadge) {
+            mobileBadge.textContent = n > 99 ? '99+' : String(n);
+            mobileBadge.hidden = n <= 0;
+        }
     }
 
     function showToast(message) {
@@ -1226,33 +1252,50 @@
             return a + (b - a) * t;
         }
 
-        function updateHeroOnScroll() {
-            const scrollTop = mainEl.scrollTop;
-            const progress = Math.min(Math.max(scrollTop / PIN_TRAVEL, 0), 1);
+        const articleWrap = $('.focus-article-wrap');
 
-            if (Math.abs(progress - lastProgress) < 0.002) return;
+        function syncMobileHeroOffset() {
+            if (!articleWrap) return;
+            if (window.innerWidth <= 768 && stickyHero && !stickyHero.hidden) {
+                const h = stickyHero.offsetHeight || 110;
+                articleWrap.style.setProperty('--mobile-hero-offset', `${Math.max(110, h + 24)}px`);
+            } else {
+                articleWrap.style.removeProperty('--mobile-hero-offset');
+            }
+        }
+
+        function updateHeroOnScroll(force = false) {
+            const isMobile = window.innerWidth <= 768;
+            const travel = isMobile ? 180 : PIN_TRAVEL;
+            const scrollTop = mainEl.scrollTop;
+            const progress = Math.min(Math.max(scrollTop / travel, 0), 1);
+
+            if (!force && Math.abs(progress - lastProgress) < 0.002) return;
             lastProgress = progress;
 
             // Ease out deceleration curve
             const eased = 1 - Math.pow(1 - progress, 2.2);
 
-            // 1. Massive Title Font Size: from 4.8vw -> 1.35rem
-            const titleStartVw = 4.8;
-            const titleEndRem = 1.35;
-            const titleSizeVw = lerp(titleStartVw, 0, eased);
-            const titleSizeRem = lerp(0, titleEndRem, eased);
-            const titleSize = `calc(${titleSizeRem}rem + ${titleSizeVw}vw)`;
-
-            // 2. Category Font Size & Margins: from 1.35vw -> 0.75rem (Always vibrant and crisp)
-            const domainStartVw = 1.35;
-            const domainEndRem = 0.75;
-            const domainSizeVw = lerp(domainStartVw, 0, eased);
-            const domainSizeRem = lerp(0, domainEndRem, eased);
-            const domainSize = `calc(${domainSizeRem}rem + ${domainSizeVw}vw)`;
-            const domainMargin = `${lerp(0.45, 0.15, eased)}rem`;
-            const domainOpacity = Math.max(1 - progress * 3, 0);
-
-
+            if (isMobile) {
+                syncMobileHeroOffset();
+                const mobileOpacity = Math.max(1 - progress * 1.4, 0);
+                if (stickyHero) {
+                    stickyHero.style.opacity = mobileOpacity;
+                    stickyHero.style.setProperty('--hero-progress', eased);
+                    const titleEl = stickyHero.querySelector('.focus-hero__title');
+                    const domainEl = stickyHero.querySelector('.focus-domain-tag');
+                    if (titleEl) titleEl.style.fontSize = '';
+                    if (domainEl) {
+                        domainEl.style.fontSize = '';
+                        domainEl.style.opacity = '';
+                        domainEl.style.marginBottom = '';
+                    }
+                }
+                if (cockpit) {
+                    cockpit.style.setProperty('--hero-progress', eased);
+                }
+                return;
+            }
 
             // 5. Sandwich Background Mask Opacity: 0 at start -> 1 as soon as scroll begins
             const maskOpacity = Math.min(Math.max((progress - 0.02) / 0.3, 0), 1);
@@ -1263,6 +1306,7 @@
             const currentMaxW = lerp(maxWStart, maxWEnd, eased);
 
             const cueOpacity = Math.max(1 - progress * 4, 0);
+            const domainOpacity = Math.max(1 - progress * 3, 0);
 
             if (cockpit) {
                 cockpit.style.setProperty('--hero-mask-opacity', maskOpacity);
@@ -1281,12 +1325,12 @@
                 const domainEl = stickyHero.querySelector('.focus-domain-tag');
                 
                 if (titleEl) {
-                    const startPx = (window.innerWidth * 4.8) / 100;
+                    const startPx = Math.max(36, (window.innerWidth * 4.8) / 100);
                     const endPx = 1.8 * 16;
                     titleEl.style.fontSize = `${lerp(startPx, endPx, eased)}px`;
                 }
                 if (domainEl) {
-                    const startDomainPx = (window.innerWidth * 1.2) / 100;
+                    const startDomainPx = Math.max(14, (window.innerWidth * 1.2) / 100);
                     const endDomainPx = 0.85 * 16;
                     domainEl.style.fontSize = `${lerp(startDomainPx, endDomainPx, eased)}px`;
                     domainEl.style.opacity = domainOpacity;
@@ -1339,19 +1383,33 @@
             }
         }
 
+        function onResize() {
+            syncMobileHeroOffset();
+            updateHeroOnScroll(true);
+        }
+
         // Initial render at scroll=0
-        updateHeroOnScroll();
+        requestAnimationFrame(() => {
+            syncMobileHeroOffset();
+            updateHeroOnScroll(true);
+        });
 
         mainEl.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('resize', onResize, { passive: true });
 
         // Cleanup function
         _focusScrollCleanup = () => {
             mainEl.removeEventListener('scroll', onScroll);
+            window.removeEventListener('resize', onResize);
+            if (articleWrap) {
+                articleWrap.style.removeProperty('--mobile-hero-offset');
+            }
             if (cockpit) {
                 cockpit.style.removeProperty('--hero-mask-opacity');
                 cockpit.style.removeProperty('--hero-inner-w');
             }
             if (stickyHero) {
+                stickyHero.style.opacity = '';
                 stickyHero.style.removeProperty('--hero-cue-opacity');
                 const titleEl = stickyHero.querySelector('.focus-hero__title');
                 const domainEl = stickyHero.querySelector('.focus-domain-tag');
@@ -1508,10 +1566,7 @@
             const data = await api('GET', '/api/sparks');
             const sparks = data.sparks || [];
 
-            const sparksBadge = $('#nav-sparks-label');
-            if (sparksBadge) {
-                sparksBadge.textContent = t('nav.sparks', { n: sparks.length });
-            }
+            updateSparksNavBadge(sparks.length);
 
             if (sparks.length === 0) {
                 container.innerHTML = `<p class="empty-state" style="color: var(--text-tertiary); font-size: var(--fs-sm); padding: var(--space-md) 0;">${t('spark_box.empty')}</p>`;
@@ -1585,10 +1640,7 @@
 
             updateTopbarAuthState(state.username);
 
-            const sparksBadge = $('#nav-sparks-label');
-            if (sparksBadge) {
-                sparksBadge.textContent = t('nav.sparks', { n: state.sparksCount });
-            }
+            updateSparksNavBadge(state.sparksCount);
 
             if (state.coldStartActive) {
                 if (!state.profile || !state.profile.onboarded) {
@@ -2005,7 +2057,7 @@
             showView('LANDING');
         });
 
-        // Topbar Nav Buttons
+        // Topbar & Mobile Bottom Nav Buttons
         $('#btn-nav-sparks')?.addEventListener('click', () => {
             loadSparksList();
             $('#spark-modal-backdrop').hidden = false;
@@ -2021,6 +2073,22 @@
         $('#btn-nav-settings')?.addEventListener('click', () => {
             populateSettingsView();
             showView('SETTINGS');
+        });
+        $('#btn-mobile-nav-dashboard')?.addEventListener('click', () => {
+            showView('DASHBOARD');
+            renderDashboard();
+        });
+        $('#btn-mobile-nav-sparks')?.addEventListener('click', () => {
+            loadSparksList();
+            $('#spark-modal-backdrop').hidden = false;
+        });
+        $('#btn-mobile-nav-constellation')?.addEventListener('click', () => {
+            showView('CONSTELLATION');
+            renderConstellation();
+        });
+        $('#btn-mobile-nav-history')?.addEventListener('click', () => {
+            showView('HISTORY');
+            loadHistoryArchive();
         });
 
         $('#select-settings-address')?.addEventListener('change', async (e) => {
@@ -2072,10 +2140,7 @@
                     concept_id: state.concept.id
                 });
                 state.sparksCount = (state.sparksCount || 0) + 1;
-                const sparksBadge = $('#nav-sparks-label');
-                if (sparksBadge) {
-                    sparksBadge.textContent = t('nav.sparks', { n: state.sparksCount });
-                }
+                updateSparksNavBadge(state.sparksCount);
                 showToast(t('focus_card.saved_to_sparks_toast'));
             } catch (err) {
                 showToast(err.message || t('errors.server_down'));

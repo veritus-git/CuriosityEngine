@@ -1,0 +1,15 @@
+services:
+  curiosity-engine:
+    build: .
+    image: curiosity-engine:latest
+    container_name: curiosity-engine
+    restart: unless-stopped
+    mem_limit: 256m
+    env_file:
+      - .env
+    ports:
+      - "${PORT:-2137}:${PORT:-2137}"
+    volumes:
+      - ./data:/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

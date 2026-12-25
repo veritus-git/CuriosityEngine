@@ -3,17 +3,20 @@ CuriosityEngine — Associative & Knowledge Graph Engine.
 Coordinates vector-based matching, prompt generation, multi-concept parsing, and session closure.
 """
 
+import asyncio
 import logging
 from typing import Dict, Any, Optional, List
+from .context import current_user
 from .database import (
     create_concept, get_concept, get_active_concept, get_suggested_concept,
-    update_concept_status, update_concept_intuitive_model, reject_all_suggested_concepts, get_mastered_concepts,
+    update_concept_status, update_concept_intuitive_model, update_concept_embedding,
+    reject_all_suggested_concepts, get_mastered_concepts,
     get_recent_concepts, get_all_concept_titles, get_sparks, update_spark_status,
-    create_spark, create_bridge, complete_multiconcept_session, get_profile,
-    get_all_concepts_with_embeddings, get_sparks_with_embeddings,
+    update_spark_embedding, create_spark, create_bridge, complete_multiconcept_session,
+    get_profile, get_all_concepts_with_embeddings, get_sparks_with_embeddings,
     get_previously_proposed_concepts
 )
-from .ai import generate_ai_json, generate_embedding, cosine_similarity, AIError
+from .ai import generate_ai_json, generate_embedding, fallback_semantic_vector, cosine_similarity, AIError
 from .prompts import (
     build_generation_prompts, build_batch_generation_prompts,
     build_dynamic_prompt_synthesis_prompts, build_active_session_synthesis_prompts,
@@ -23,6 +26,53 @@ from .prompts import (
 )
 
 logger = logging.getLogger("curiosity.engine")
+
+# Serialize background embedding jobs so local Ollama (e.g. bge-m3 on RPi 5) processes one at a time cleanly.
+_embedding_sem = asyncio.Semaphore(1)
+_background_tasks: set = set()
+
+
+def _track_bg_task(coro) -> None:
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        coro.close()
+        return
+    task = loop.create_task(coro)
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+
+
+def schedule_concept_embedding(concept_id: int, text: str) -> None:
+    """Compute real semantic embedding in the background and update SQLite without blocking UI."""
+    username = current_user.get()
+
+    async def _job():
+        async with _embedding_sem:
+            try:
+                emb = await generate_embedding(text)
+                if emb:
+                    update_concept_embedding(concept_id, emb, username=username)
+            except Exception as e:
+                logger.debug(f"Background concept embedding notice (id={concept_id}): {e}")
+
+    _track_bg_task(_job())
+
+
+def schedule_spark_embedding(spark_id: int, text: str) -> None:
+    """Compute real semantic embedding for a spark in the background without blocking UI."""
+    username = current_user.get()
+
+    async def _job():
+        async with _embedding_sem:
+            try:
+                emb = await generate_embedding(text)
+                if emb:
+                    update_spark_embedding(spark_id, emb, username=username)
+            except Exception as e:
+                logger.debug(f"Background spark embedding notice (id={spark_id}): {e}")
+
+    _track_bg_task(_job())
 
 
 async def generate_batch_concept_suggestions(
@@ -75,9 +125,7 @@ async def generate_batch_concept_suggestions(
             summary = v_data.get("short_reason", "").strip()
             intuitive_model = v_data.get("intuitive_model", "").strip()
 
-        # Generate embedding
-        emb = await generate_embedding(f"{title} {domain} {summary}")
-
+        emb_text = f"{title} {domain} {summary}"
         concept = create_concept(
             title=title,
             domain=domain,
@@ -85,9 +133,10 @@ async def generate_batch_concept_suggestions(
             intuitive_model=intuitive_model,
             difficulty=profile.get("grounding_level", "intermediate"),
             status="suggested",
-            embedding=emb,
+            embedding=fallback_semantic_vector(emb_text),
             source_mode=v
         )
+        schedule_concept_embedding(concept["id"], emb_text)
         results[v] = concept
 
     logger.info(f"Generated 4-vector batch proposals: {[c['title'] for c in results.values()]}")
@@ -161,8 +210,11 @@ def save_topic_as_spark(title: str, domain: str, summary: str, concept_id: Optio
     raw_text = f"{title} ({domain}): {summary}".strip()
     spark = create_spark(
         raw_text=raw_text,
-        parent_concept_id=concept_id
+        parent_concept_id=concept_id,
+        embedding=fallback_semantic_vector(raw_text)
     )
+    if spark.get("id"):
+        schedule_spark_embedding(spark["id"], raw_text)
     logger.info(f"Saved topic '{title}' to sparks inbox.")
     return spark
 
@@ -217,8 +269,7 @@ async def select_starter_topic(
         logger.warning(f"Intuitive model generation notice for '{title}': {e}")
         intuitive_model = topic_summary
 
-    emb = await generate_embedding(f"{title} {topic_domain} {topic_summary}")
-
+    emb_text = f"{title} {topic_domain} {topic_summary}"
     concept = create_concept(
         title=title,
         domain=topic_domain,
@@ -226,9 +277,10 @@ async def select_starter_topic(
         intuitive_model=intuitive_model,
         difficulty=profile.get("grounding_level", "intermediate"),
         status="active",
-        embedding=emb,
+        embedding=fallback_semantic_vector(emb_text),
         source_mode="starter_select"
     )
+    schedule_concept_embedding(concept["id"], emb_text)
 
     logger.info(f"Directly activated starter topic: {title}")
     return concept
@@ -268,8 +320,7 @@ async def create_concept_from_user_thought(
         if len(title) > 60:
             title = title[:60].strip()
 
-    emb = await generate_embedding(f"{title} {domain} {summary}")
-
+    emb_text = f"{title} {domain} {summary}"
     concept = create_concept(
         title=title,
         domain=domain,
@@ -277,9 +328,10 @@ async def create_concept_from_user_thought(
         intuitive_model=intuitive_model,
         difficulty=profile.get("grounding_level", "builder"),
         status="active",
-        embedding=emb,
+        embedding=fallback_semantic_vector(emb_text),
         source_mode="user_thought"
     )
+    schedule_concept_embedding(concept["id"], emb_text)
 
     logger.info(f"Directly activated concept from user thought: {title}")
     return concept
@@ -345,10 +397,8 @@ async def generate_concept_suggestion(
     difficulty = result.get("difficulty", "intermediate")
     logical_reason = result.get("logical_reason") or result.get("connection") or summary
 
-    # 5. Generate embedding for new concept
-    emb = await generate_embedding(f"{title} {domain} {summary}")
-
-    # 6. Save concept
+    # 5. Save concept with instant fallback vector, compute real embedding in background
+    emb_text = f"{title} {domain} {summary}"
     concept = create_concept(
         title=title,
         domain=domain,
@@ -356,9 +406,10 @@ async def generate_concept_suggestion(
         intuitive_model=intuitive_model,
         difficulty=difficulty,
         status="suggested",
-        embedding=emb,
+        embedding=fallback_semantic_vector(emb_text),
         source_mode=vector
     )
+    schedule_concept_embedding(concept["id"], emb_text)
 
     # 7. If there's a recent concept or parent, create an associative bridge
     if recent and vector in ("adjacent", "deep_dive", "cross_domain"):
@@ -420,39 +471,14 @@ async def complete_session_with_coexplored(
         notes=notes
     )
 
-    # Generate embeddings for newly created co-explored concepts
+    # Schedule background embeddings for newly created co-explored concepts
     for cid in result.get("co_explored_ids", []):
         c = get_concept(cid)
         if c and not c.get("embedding"):
-            emb = await generate_embedding(f"{c['title']} {c.get('domain', '')} {c.get('summary', '')}")
-            create_concept(
-                title=c["title"],
-                domain=c["domain"],
-                summary=c["summary"],
-                status="mastered",
-                embedding=emb
-            )
+            emb_text = f"{c['title']} {c.get('domain', '')} {c.get('summary', '')}"
+            schedule_concept_embedding(cid, emb_text)
 
     return result
-
-
-def get_learning_prompt(concept_id: int) -> str:
-    """Build the external LLM prompt for a specific concept."""
-    concept = get_concept(concept_id)
-    if not concept:
-        return ""
-
-    mastered = get_mastered_concepts(limit=6)
-    known = [m["title"] for m in mastered if m["id"] != concept_id]
-    profile = get_profile()
-
-    return build_external_learning_prompt(
-        concept_title=concept["title"],
-        domain=concept.get("domain", "general"),
-        intuitive_model=concept.get("intuitive_model"),
-        known_concepts=known,
-        profile=profile
-    )
 
 
 async def generate_dynamic_starter_cards(

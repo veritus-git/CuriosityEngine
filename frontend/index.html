@@ -21,11 +21,12 @@
     <link rel="apple-touch-icon" href="/assets/favicon.png">
     <link rel="stylesheet" href="/css/base.css?v=8">
     <link rel="stylesheet" href="/css/components.css?v=7">
-    <link rel="stylesheet" href="/css/landing.css?v=3">
+    <link rel="stylesheet" href="/css/landing.css?v=4">
     <link rel="stylesheet" href="/css/auth.css?v=3">
     <link rel="stylesheet" href="/css/onboarding.css?v=3">
     <link rel="stylesheet" href="/css/dashboard.css?v=3">
     <link rel="stylesheet" href="/css/focus.css?v=14">
+    <link rel="stylesheet" href="/css/mobile.css?v=1">
 </head>
 
 <body>
@@ -980,6 +981,50 @@
             </div>
         </div>
 
+        <!-- Native Mobile Bottom Tab Bar (Shown on <= 768px when authenticated) -->
+        <nav class="mobile-bottom-nav" id="mobile-bottom-nav" hidden aria-label="Mobile Navigation">
+            <button type="button" class="mobile-nav-item" id="btn-mobile-nav-dashboard" data-mobile-view="DASHBOARD">
+                <span class="mobile-nav-item__icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+                    </svg>
+                </span>
+                <span class="mobile-nav-item__label" data-i18n="nav.compass"></span>
+            </button>
+            <button type="button" class="mobile-nav-item" id="btn-mobile-nav-sparks">
+                <span class="mobile-nav-item__icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                    <span class="mobile-nav-badge" id="mobile-nav-sparks-badge" hidden>0</span>
+                </span>
+                <span class="mobile-nav-item__label" id="mobile-nav-sparks-label" data-i18n="nav.sparks"></span>
+            </button>
+            <button type="button" class="mobile-nav-item" id="btn-mobile-nav-constellation" data-mobile-view="CONSTELLATION">
+                <span class="mobile-nav-item__icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="6" cy="6" r="3"></circle>
+                        <circle cx="18" cy="6" r="3"></circle>
+                        <circle cx="12" cy="18" r="3"></circle>
+                        <line x1="8.5" y1="7.5" x2="10.5" y2="15.5"></line>
+                        <line x1="15.5" y1="7.5" x2="13.5" y2="15.5"></line>
+                        <line x1="9" y1="6" x2="15" y2="6"></line>
+                    </svg>
+                </span>
+                <span class="mobile-nav-item__label" data-i18n="nav.constellation"></span>
+            </button>
+            <button type="button" class="mobile-nav-item" id="btn-mobile-nav-history" data-mobile-view="HISTORY">
+                <span class="mobile-nav-item__icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                </span>
+                <span class="mobile-nav-item__label" data-i18n="nav.history"></span>
+            </button>
+        </nav>
+
         <!-- Floating Quick Spark Trigger Button (Mobile & Desktop) -->
         <button class="floating-spark-btn" id="btn-floating-spark" hidden aria-label="Schowek na nagłe myśli"
             title="Schowek na nagłe myśli (Spacja)">
@@ -1005,7 +1050,7 @@
         </div>
         <!-- Application Scripts -->
     <script src="/js/router.js?v=3"></script>
-    <script src="/app.js?v=15"></script>
+    <script src="/app.js?v=16"></script>
 </body>
 
 </html>

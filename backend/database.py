@@ -143,9 +143,9 @@ def _migrate_legacy_data(conn: sqlite3.Connection):
             logger.warning(f"Legacy preferences migration notice: {e}")
 
 
-def get_connection() -> sqlite3.Connection:
+def get_connection(username_override: Optional[str] = None) -> sqlite3.Connection:
     """Get SQLite connection for the current user session."""
-    username = current_user.get()
+    username = username_override if username_override is not None else current_user.get()
     safe_username = "".join(c for c in username if c.isalnum()) or "default"
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     db_path = DATA_DIR / f"curiosity_{safe_username}.db"
@@ -276,6 +276,16 @@ def update_concept_intuitive_model(concept_id: int, intuitive_model: str):
     conn.close()
 
 
+def update_concept_embedding(concept_id: int, embedding: List[float], username: Optional[str] = None):
+    conn = get_connection(username_override=username)
+    conn.execute(
+        "UPDATE concepts SET embedding = ? WHERE id = ?",
+        (json.dumps(embedding), concept_id),
+    )
+    conn.commit()
+    conn.close()
+
+
 def archive_unselected_batch_proposals(exclude_id: Optional[int] = None):
     """
     Transition any remaining suggested concepts to 'proposed_unselected'.
@@ -392,6 +402,16 @@ def get_sparks(status: str = "inbox", limit: int = 50) -> List[Dict[str, Any]]:
 def update_spark_status(spark_id: int, status: str):
     conn = get_connection()
     conn.execute("UPDATE sparks SET status = ? WHERE id = ?", (status, spark_id))
+    conn.commit()
+    conn.close()
+
+
+def update_spark_embedding(spark_id: int, embedding: List[float], username: Optional[str] = None):
+    conn = get_connection(username_override=username)
+    conn.execute(
+        "UPDATE sparks SET embedding = ? WHERE id = ?",
+        (json.dumps(embedding), spark_id),
+    )
     conn.commit()
     conn.close()
 

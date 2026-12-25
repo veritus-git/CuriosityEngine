@@ -1,0 +1,941 @@
+/* ============================================
+   CuriosityEngine — Native Mobile & Tablet UX
+   Loaded LAST so responsive rules always win.
+   ============================================ */
+
+/* --- History View Base Styling (Desktop + Mobile) --- */
+.view--history {
+    padding: var(--space-lg) 0 var(--space-2xl) 0;
+    width: 100%;
+}
+
+.history-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: var(--space-lg);
+    width: 100%;
+}
+
+.history-title {
+    font-size: var(--fs-2xl);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--text-primary);
+}
+
+.history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: 100%;
+}
+
+.history-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    transition: border-color var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out);
+}
+
+.history-card:hover {
+    background: var(--bg-elevated);
+    border-color: var(--vector-accent-glow, var(--border-focus));
+}
+
+.history-card__main {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+    min-width: 0;
+    flex: 1;
+}
+
+.history-card__title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+.history-card__date {
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.history-empty {
+    text-align: center;
+    color: var(--text-tertiary);
+    padding: 3rem 1rem;
+    font-size: var(--fs-base);
+}
+
+/* --- Native Mobile Bottom Tab Bar (Hidden on Desktop) --- */
+.mobile-bottom-nav {
+    display: none;
+}
+
+/* --- Tablet Breakpoint (<= 1024px) --- */
+@media (max-width: 1024px) {
+    .main {
+        width: 92%;
+        max-width: 960px;
+    }
+
+    .discovery-split-hero {
+        gap: 2.25rem;
+    }
+}
+
+/* --- Mobile Breakpoint (<= 768px) --- */
+@media (max-width: 768px) {
+    html,
+    body {
+        overflow-x: hidden;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+    }
+
+    /* Prevent iOS Safari zoom on input focus */
+    input,
+    textarea,
+    select {
+        font-size: 16px !important;
+    }
+
+    /* Full-width scrollable main area with bottom tab bar clearance */
+    .main {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0.75rem 1rem calc(92px + env(safe-area-inset-bottom)) 1rem !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Compact Native Topbar */
+    .topbar {
+        padding: calc(0.6rem + env(safe-area-inset-top)) 1rem 0.6rem 1rem !important;
+        min-height: 54px;
+        gap: 0.5rem;
+    }
+
+    .topbar__left {
+        gap: 0.5rem;
+        min-width: 0;
+    }
+
+    .brand {
+        font-size: 1.02rem;
+        gap: 0.45rem;
+        white-space: nowrap;
+    }
+
+    .brand__logo-img {
+        width: 24px;
+        height: 24px;
+    }
+
+    .topbar__date {
+        display: none !important;
+    }
+
+    /* Hide desktop topbar nav links — replaced by native bottom tab bar */
+    .topbar__nav-links {
+        display: none !important;
+    }
+
+    .topbar__nav {
+        gap: 0.4rem;
+        flex-shrink: 0;
+    }
+
+    .topbar__auth-links {
+        gap: 0.35rem;
+    }
+
+    .topbar__btn--auth-login,
+    .topbar__btn--auth-register {
+        padding: 0.45rem 0.75rem;
+        font-size: 0.78rem;
+        min-height: 36px;
+        white-space: nowrap;
+    }
+
+    .lang-select {
+        padding: 0.35rem 0.45rem;
+        min-height: 36px;
+        font-size: 0.78rem !important;
+        margin-left: 0;
+    }
+
+    .user-avatar-btn {
+        width: 38px;
+        height: 38px;
+    }
+
+    .user-dropdown-menu {
+        top: calc(100% + 0.55rem);
+        right: 0 !important;
+        width: 215px;
+        border-radius: 14px !important;
+        border: 1px solid var(--border) !important;
+        overflow: hidden;
+    }
+
+    .user-dropdown-item {
+        padding: 0.85rem 1rem;
+        font-size: 0.92rem;
+    }
+
+    /* --- Native Bottom Tab Bar --- */
+    .mobile-bottom-nav {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 60;
+        background: rgba(10, 10, 18, 0.92);
+        backdrop-filter: blur(22px);
+        -webkit-backdrop-filter: blur(22px);
+        border-top: 1px solid rgba(255, 255, 255, 0.09);
+        padding: 0.4rem 0.35rem calc(0.45rem + env(safe-area-inset-bottom)) 0.35rem;
+        box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .mobile-bottom-nav[hidden] {
+        display: none !important;
+    }
+
+    .mobile-nav-item {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.22rem;
+        min-height: 48px;
+        padding: 0.25rem 0.2rem;
+        background: transparent;
+        border: none;
+        border-radius: 12px;
+        color: var(--text-tertiary);
+        font-family: var(--font-sans);
+        cursor: pointer;
+        transition: color 0.18s ease, background 0.18s ease, transform 0.12s ease;
+    }
+
+    .mobile-nav-item:active {
+        transform: scale(0.95);
+    }
+
+    .mobile-nav-item.active {
+        color: var(--vector-accent-light, var(--accent));
+        background: var(--vector-accent-subtle, rgba(99, 102, 241, 0.12));
+    }
+
+    .mobile-nav-item__icon {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+    }
+
+    .mobile-nav-item__label {
+        font-size: 0.68rem;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        line-height: 1.1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+    }
+
+    .mobile-nav-badge {
+        position: absolute;
+        top: -5px;
+        right: -9px;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 999px;
+        background: var(--vector-accent, var(--accent));
+        color: #ffffff;
+        font-family: var(--font-mono);
+        font-size: 0.62rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+    }
+
+    .mobile-nav-badge[hidden] {
+        display: none !important;
+    }
+
+    /* Floating Spark Trigger — positioned cleanly ABOVE bottom tab bar */
+    .floating-spark-btn {
+        bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+        right: 1rem !important;
+        width: 50px;
+        height: 50px;
+    }
+
+    /* Toast above bottom tab bar */
+    .toast {
+        bottom: calc(82px + env(safe-area-inset-bottom)) !important;
+        max-width: calc(100vw - 2rem);
+        text-align: center;
+        padding: 0.6rem 1.1rem;
+    }
+
+    /* --- 1. Landing View --- */
+    .view--landing {
+        padding: 0.75rem 0 2.5rem 0 !important;
+    }
+
+    .landing-hero {
+        margin: 2rem auto 3rem auto !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    .landing-hero-title {
+        font-size: clamp(2rem, 8.5vw, 2.75rem) !important;
+        line-height: 1.16 !important;
+        width: 100% !important;
+        margin-bottom: 1.25rem !important;
+        word-break: break-word;
+    }
+
+    .landing-hero-subtitle {
+        font-size: 0.98rem !important;
+        line-height: 1.6 !important;
+        margin: 0 auto 1.5rem auto !important;
+    }
+
+    .landing-cta-group {
+        margin-top: 0.75rem !important;
+        margin-bottom: 1rem !important;
+        flex-direction: column;
+        width: 100%;
+        gap: 0.75rem !important;
+    }
+
+    .landing-cta-btn,
+    .landing-how-btn {
+        width: 100% !important;
+        margin-top: 0 !important;
+        padding: 0.9rem 1.4rem !important;
+        font-size: 1rem !important;
+        min-height: 50px;
+    }
+
+    .landing-features {
+        padding-bottom: 2rem !important;
+    }
+
+    .landing-features-header {
+        margin-bottom: 1.75rem !important;
+    }
+
+    .landing-section-title {
+        font-size: 1.5rem !important;
+    }
+
+    .landing-section-subtitle {
+        font-size: 0.92rem !important;
+    }
+
+    .landing-features-grid {
+        grid-template-columns: 1fr !important;
+        gap: 0.9rem !important;
+    }
+
+    .feature-card {
+        padding: 1.35rem 1.25rem !important;
+        border-radius: var(--radius-lg) !important;
+    }
+
+    .feature-card__title {
+        font-size: 1.1rem !important;
+    }
+
+    /* --- 2. Auth Modal (Mobile Sheet) --- */
+    .auth-modal-backdrop {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .auth-card {
+        max-width: 100% !important;
+        width: 100%;
+        border-radius: 22px 22px 0 0 !important;
+        padding: 1.75rem 1.25rem calc(1.75rem + env(safe-area-inset-bottom)) 1.25rem !important;
+        max-height: 92dvh;
+        overflow-y: auto;
+    }
+
+    .auth-modal-close {
+        top: 0.75rem;
+        right: 0.75rem;
+        width: 44px;
+        height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* --- 3. Onboarding Wizard --- */
+    .view--onboarding {
+        min-height: auto !important;
+        height: auto !important;
+        padding: 0.5rem 0 1.25rem 0 !important;
+        justify-content: flex-start !important;
+    }
+
+    .onboarding-container,
+    .wizard-card,
+    .wizard-slide {
+        height: auto !important;
+        justify-content: flex-start !important;
+    }
+
+    .wizard-slide__content,
+    .wizard-slide__content--wizard-slide-2 {
+        margin: 0 !important;
+        padding: 0.75rem 0 1.25rem 0 !important;
+        justify-content: flex-start !important;
+    }
+
+    .slide-header {
+        margin-bottom: 1.25rem !important;
+    }
+
+    .slide-title {
+        font-size: 1.4rem !important;
+        line-height: 1.25;
+    }
+
+    .slide-subtitle {
+        font-size: 0.88rem !important;
+    }
+
+    .step0-lang-pills {
+        gap: 0.65rem;
+    }
+
+    .lang-pill,
+    .gender-pill {
+        min-height: 48px;
+        padding: 0.75rem 0.9rem !important;
+        font-size: 0.88rem !important;
+    }
+
+    .step0-gender-grid {
+        grid-template-columns: 1fr !important;
+        gap: 0.55rem !important;
+    }
+
+    /* 2-column compact chips grid on phone */
+    .chips-column {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 0.55rem !important;
+        max-width: 100% !important;
+    }
+
+    .chip-row {
+        min-height: 48px !important;
+        padding: 0.6rem 0.75rem !important;
+        font-size: 0.85rem !important;
+        border-radius: 14px !important;
+    }
+
+    .chip-row__content {
+        gap: 0.45rem;
+    }
+
+    .chip-row__icon {
+        width: 15px;
+        height: 15px;
+    }
+
+    .custom-chip-builder-wrap {
+        max-width: 100% !important;
+        margin-top: 1rem !important;
+    }
+
+    .custom-chip-builder {
+        gap: 0.5rem;
+    }
+
+    .btn--compact {
+        min-height: 44px;
+        padding: 0.5rem 1rem !important;
+    }
+
+    /* Step 2: 1-column cards */
+    .level-cards-vertical {
+        grid-template-columns: 1fr !important;
+        gap: 0.75rem !important;
+        max-width: 100% !important;
+    }
+
+    .level-card-v {
+        min-height: auto !important;
+        padding: 1.15rem 1.15rem !important;
+        border-radius: 16px !important;
+        align-items: flex-start !important;
+        text-align: left !important;
+        gap: 0.65rem;
+    }
+
+    .level-card-v__top {
+        flex-direction: row !important;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 0.2rem !important;
+    }
+
+    .level-card-v__body {
+        align-items: flex-start !important;
+        text-align: left !important;
+        padding: 0 !important;
+    }
+
+    .level-card-v__title {
+        font-size: 1.05rem !important;
+        margin-bottom: 0.3rem !important;
+    }
+
+    .level-card-v__desc {
+        font-size: 0.86rem !important;
+    }
+
+    .level-card-v__footer {
+        display: none !important;
+    }
+
+    /* Step 3: Textarea */
+    .textarea--spacious-clean {
+        min-height: 150px !important;
+        padding: 1rem !important;
+        border-radius: 16px !important;
+    }
+
+    /* Wizard bottom buttons */
+    .wizard-actions {
+        flex-direction: column-reverse !important;
+        gap: 0.6rem !important;
+        padding: 1rem 0 1.25rem 0 !important;
+        width: 100% !important;
+    }
+
+    .wizard-actions__right {
+        width: 100%;
+        flex-direction: column-reverse;
+        margin-left: 0 !important;
+        gap: 0.6rem;
+    }
+
+    .wizard-actions .btn {
+        width: 100% !important;
+        min-height: 48px !important;
+        height: auto !important;
+        padding: 0.75rem 1rem !important;
+        white-space: normal !important;
+    }
+
+    /* --- 4. Cold Start View --- */
+    .view--cold-start {
+        padding: 0.75rem 0 2rem 0 !important;
+        justify-content: flex-start !important;
+        min-height: auto !important;
+    }
+
+    .page-title {
+        font-size: 1.55rem !important;
+    }
+
+    .page-subtitle,
+    .page-subtitle-coldstart {
+        font-size: 0.92rem !important;
+    }
+
+    .cold-start-search-wrap {
+        margin: 1.2rem 0 1rem 0 !important;
+    }
+
+    .thought-search-bar {
+        height: auto !important;
+        min-height: 52px;
+        padding: 0.4rem 0.45rem 0.4rem 0.9rem !important;
+        gap: 0.4rem;
+    }
+
+    .search-bar-icon {
+        margin-right: 0.25rem !important;
+    }
+
+    .btn--thought-submit {
+        height: 40px;
+        padding: 0.45rem 0.95rem !important;
+        font-size: 0.85rem !important;
+    }
+
+    .spark-grid {
+        grid-template-columns: 1fr !important;
+        gap: 0.85rem !important;
+    }
+
+    .spark-card {
+        padding: 1.2rem 1.2rem !important;
+        border-radius: 16px !important;
+    }
+
+    .spark-card__title {
+        font-size: 1.08rem !important;
+    }
+
+    .spark-card__desc {
+        font-size: 0.88rem !important;
+    }
+
+    /* --- 5. Dashboard Stage 1: Discovery --- */
+    .view--dashboard {
+        justify-content: flex-start !important;
+    }
+
+    .dashboard-container {
+        margin: 0 !important;
+        padding: 0.35rem 0 1rem 0 !important;
+        justify-content: flex-start !important;
+    }
+
+    .discovery-split-hero {
+        grid-template-columns: 1fr !important;
+        gap: 1.15rem !important;
+        min-height: auto !important;
+    }
+
+    .discovery-col--left {
+        min-height: auto !important;
+        gap: 0.35rem !important;
+    }
+
+    .discovery-hero__title {
+        font-size: clamp(1.7rem, 7.2vw, 2.25rem) !important;
+        line-height: 1.16 !important;
+    }
+
+    .discovery-reason-box {
+        max-width: 100% !important;
+        margin-top: 0.55rem !important;
+    }
+
+    .discovery-reason-text {
+        font-size: 0.93rem !important;
+        line-height: 1.55 !important;
+    }
+
+    .discovery-col--right {
+        position: static !important;
+        max-width: 100% !important;
+        min-height: auto !important;
+        height: auto !important;
+        padding-top: 0 !important;
+        gap: 1rem !important;
+    }
+
+    .discovery-text-block--model {
+        margin-bottom: 0 !important;
+        min-height: auto !important;
+        padding: 1rem 1.1rem;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.07);
+        border-radius: 16px;
+    }
+
+    .discovery-text-content {
+        font-size: 0.95rem !important;
+        line-height: 1.6 !important;
+    }
+
+    /* Static non-overlapping action buttons */
+    .discovery-actions {
+        position: static !important;
+        flex-direction: column !important;
+        width: 100% !important;
+        gap: 0.65rem !important;
+        margin-top: 0.25rem;
+    }
+
+    .btn--explore,
+    .btn--save-spark {
+        width: 100% !important;
+        min-height: 50px !important;
+        padding: 0.85rem 1.25rem !important;
+        font-size: 0.96rem !important;
+        border-radius: 14px !important;
+    }
+
+    /* 2x2 Vector Switcher Grid */
+    .vector-switcher-bar {
+        margin-top: 1.5rem !important;
+        padding-top: 1.1rem !important;
+        border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+        gap: 0.85rem !important;
+    }
+
+    .vector-pills-row {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 0.55rem !important;
+        width: 100%;
+    }
+
+    .vector-pill {
+        width: 100%;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0.55rem 0.65rem !important;
+        font-size: 0.8rem !important;
+        border-radius: 12px !important;
+        text-align: center;
+    }
+
+    .vector-pill__text {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .btn-text-reroll-batch {
+        min-height: 42px;
+        padding: 0.5rem 1rem !important;
+        font-size: 0.85rem !important;
+    }
+
+    /* --- 6. Dashboard Stage 2: Active Focus Reading Mode --- */
+    body[data-focus-active] .main {
+        mask-image: none !important;
+        -webkit-mask-image: none !important;
+    }
+
+    .focus-sticky-hero {
+        top: calc(64px + env(safe-area-inset-top)) !important;
+        transform: none !important;
+        padding: 0.85rem 1rem 0.5rem 1rem !important;
+    }
+
+    .focus-hero-inner {
+        max-width: 100% !important;
+    }
+
+    .focus-domain-tag {
+        font-size: 0.78rem !important;
+        letter-spacing: 0.1em !important;
+        white-space: normal !important;
+        margin-bottom: 0.4rem !important;
+    }
+
+    .focus-hero__title {
+        font-size: clamp(1.65rem, 6.8vw, 2.25rem) !important;
+        line-height: 1.16 !important;
+        word-break: break-word;
+    }
+
+    .focus-scroll-cue {
+        display: none !important;
+    }
+
+    .focus-article-wrap {
+        margin-top: var(--mobile-hero-offset, 145px) !important;
+        padding-top: 0.75rem !important;
+        padding-bottom: 2rem !important;
+        transform: none !important;
+    }
+
+    .focus-article {
+        font-size: 1rem !important;
+        line-height: 1.75 !important;
+        gap: 1rem !important;
+    }
+
+    .focus-article .article-h2,
+    .focus-article .article-h3 {
+        font-size: 1.15rem !important;
+        margin: 1.25rem 0 0.35rem 0 !important;
+    }
+
+    .focus-prompt-section {
+        margin-top: 1.25rem !important;
+    }
+
+    .prompt-card__header {
+        padding: 0.55rem 0.9rem !important;
+        gap: 0.5rem;
+    }
+
+    .btn-copy-graphite {
+        height: 34px !important;
+        padding: 0.35rem 0.75rem !important;
+        font-size: 0.8rem !important;
+    }
+
+    .prompt-card__body {
+        padding: 1.1rem 1rem !important;
+    }
+
+    .prompt-card__content {
+        font-size: 0.94rem !important;
+        line-height: 1.65 !important;
+    }
+
+    .prompt-external-launchers {
+        gap: 0.5rem !important;
+    }
+
+    .launcher-btn {
+        height: 38px !important;
+        padding: 0.45rem 0.9rem !important;
+        font-size: 0.82rem !important;
+    }
+
+    .focus-dock-actions {
+        flex-direction: column !important;
+        gap: 0.75rem !important;
+        margin-top: 1.5rem !important;
+        margin-bottom: 1.5rem !important;
+    }
+
+    .btn--finish-glow {
+        width: 100% !important;
+        min-width: 0 !important;
+        height: 50px !important;
+    }
+
+    .btn-text-abandon {
+        min-height: 44px;
+    }
+
+    /* --- 7. Constellation, History, Settings --- */
+    .view--constellation {
+        height: calc(100dvh - 150px - env(safe-area-inset-bottom)) !important;
+        min-height: 420px;
+    }
+
+    .constellation-header {
+        flex-direction: column;
+        align-items: flex-start !important;
+        gap: 0.65rem;
+    }
+
+    .constellation-header .page-subtitle {
+        margin-bottom: 0 !important;
+    }
+
+    .view--history,
+    .view--settings {
+        padding: 0.5rem 0 1.5rem 0 !important;
+    }
+
+    .history-header {
+        margin-bottom: 1rem;
+    }
+
+    .history-title {
+        font-size: 1.45rem;
+    }
+
+    .history-card {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.45rem;
+        padding: 0.95rem 1rem;
+    }
+
+    .settings-info {
+        padding: 0.85rem 0.95rem !important;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+    }
+
+    /* --- 8. Modals & Drawers -> Native Bottom Sheets --- */
+    .modal-backdrop {
+        align-items: flex-end !important;
+        padding: 0 !important;
+    }
+
+    .modal-card,
+    .modal-drawer {
+        max-width: 100% !important;
+        width: 100% !important;
+        border-radius: 22px 22px 0 0 !important;
+        padding: 1.35rem 1.15rem calc(1.5rem + env(safe-area-inset-bottom)) 1.15rem !important;
+        max-height: 88dvh;
+        overflow-y: auto;
+    }
+
+    .modal-close {
+        width: 44px;
+        height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .input-group {
+        max-width: 100% !important;
+    }
+
+    .modal-actions {
+        flex-direction: column-reverse !important;
+        gap: 0.6rem !important;
+    }
+
+    .modal-actions .btn {
+        width: 100% !important;
+        min-height: 48px;
+    }
+}
+
+/* --- Small Phone Tweaks (<= 390px) --- */
+@media (max-width: 390px) {
+    .brand__name {
+        font-size: 0.92rem;
+    }
+
+    .topbar__btn--auth-login,
+    .topbar__btn--auth-register {
+        padding: 0.4rem 0.55rem;
+        font-size: 0.74rem;
+    }
+
+    .thought-search-bar {
+        flex-wrap: wrap;
+        padding: 0.55rem 0.75rem !important;
+    }
+
+    .btn--thought-submit {
+        width: 100%;
+    }
+}

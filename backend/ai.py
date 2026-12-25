@@ -21,8 +21,24 @@ PROVIDER = os.getenv("AI_PROVIDER", "gemini")
 MODEL = os.getenv("AI_MODEL", "gemini-3.7-flash")
 FALLBACK_MODEL = os.getenv("AI_FALLBACK_MODEL", "gemini-3.5-flash-lite")
 API_KEY = os.getenv("AI_API_KEY", "")
+BASE_URL = os.getenv("AI_BASE_URL", "").strip()
+JSON_MODE = os.getenv("AI_JSON_MODE", "true").lower() in ("1", "true", "yes")
 
-TIMEOUT = float(os.getenv("AI_TIMEOUT", "12.0"))
+TIMEOUT = float(os.getenv("AI_TIMEOUT", "45.0"))
+
+EMBEDDING_PROVIDER = os.getenv(
+    "EMBEDDING_PROVIDER",
+    "ollama" if os.getenv("OLLAMA_URL") else PROVIDER,
+).lower().strip()
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+OLLAMA_EMBEDDING_KEEP_ALIVE = os.getenv("OLLAMA_EMBEDDING_KEEP_ALIVE", "2m").strip()
+EMBEDDING_MODEL = os.getenv(
+    "AI_EMBEDDING_MODEL",
+    "bge-m3" if EMBEDDING_PROVIDER == "ollama" else (
+        "text-embedding-3-small" if EMBEDDING_PROVIDER == "openai" else "gemini-embedding-001"
+    ),
+).strip()
+EMBEDDING_TIMEOUT = float(os.getenv("AI_EMBEDDING_TIMEOUT", "30.0"))
 
 
 class AIError(Exception):
@@ -64,39 +80,62 @@ def fallback_semantic_vector(text: str, dim: int = 64) -> List[float]:
 # ─── Embedding Generation ───
 
 async def generate_embedding(text: str) -> List[float]:
-    """Generate an embedding vector using the configured provider, or fallback if unavailable."""
-    if not API_KEY or not text.strip():
-        return fallback_semantic_vector(text)
+    """Generate an embedding vector using EMBEDDING_PROVIDER (ollama/openai/gemini/fallback)."""
+    if not text or not text.strip():
+        return fallback_semantic_vector(text or "")
 
-    provider = PROVIDER.lower().strip()
+    emb_provider = EMBEDDING_PROVIDER
     try:
-        if provider == "openai":
-            base_url = os.getenv("AI_BASE_URL", "https://api.openai.com/v1")
-            async with httpx.AsyncClient(timeout=15.0) as client:
+        if emb_provider == "fallback":
+            return fallback_semantic_vector(text)
+
+        if emb_provider == "ollama":
+            async with httpx.AsyncClient(timeout=EMBEDDING_TIMEOUT) as client:
+                resp = await client.post(
+                    f"{OLLAMA_URL}/api/embed",
+                    headers={"Content-Type": "application/json"},
+                    json={
+                        "model": EMBEDDING_MODEL,
+                        "input": text[:2000],
+                        "keep_alive": OLLAMA_EMBEDDING_KEEP_ALIVE,
+                    },
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    embeddings = data.get("embeddings")
+                    if embeddings and isinstance(embeddings[0], list) and embeddings[0]:
+                        return embeddings[0]
+            return fallback_semantic_vector(text)
+
+        if not API_KEY:
+            return fallback_semantic_vector(text)
+
+        if emb_provider == "openai":
+            base_url = (BASE_URL or "https://api.openai.com/v1").rstrip("/")
+            async with httpx.AsyncClient(timeout=EMBEDDING_TIMEOUT) as client:
                 resp = await client.post(
                     f"{base_url}/embeddings",
                     headers={
                         "Authorization": f"Bearer {API_KEY}",
-                        "Content-Type": "application/json"
+                        "Content-Type": "application/json",
                     },
                     json={
-                        "model": os.getenv("AI_EMBEDDING_MODEL", "text-embedding-3-small"),
-                        "input": text[:1000]
-                    }
+                        "model": EMBEDDING_MODEL,
+                        "input": text[:2000],
+                    },
                 )
                 if resp.status_code == 200:
                     return resp.json()["data"][0]["embedding"]
-        elif provider in ("gemini", "google"):
-            base_url = os.getenv("AI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta")
-            model = os.getenv("AI_EMBEDDING_MODEL", "gemini-embedding-001")
-            async with httpx.AsyncClient(timeout=10.0) as client:
+        elif emb_provider in ("gemini", "google"):
+            base_url = (BASE_URL or "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
+            async with httpx.AsyncClient(timeout=EMBEDDING_TIMEOUT) as client:
                 resp = await client.post(
-                    f"{base_url}/models/{model}:embedContent",
+                    f"{base_url}/models/{EMBEDDING_MODEL}:embedContent",
                     params={"key": API_KEY},
                     headers={"Content-Type": "application/json"},
                     json={
-                        "content": {"parts": [{"text": text[:1000]}]}
-                    }
+                        "content": {"parts": [{"text": text[:2000]}]},
+                    },
                 )
                 if resp.status_code == 200:
                     data = resp.json()
@@ -154,7 +193,19 @@ async def _dispatch_provider_call(provider: str, model_name: str, system_prompt:
 
 
 async def _call_openai(system_prompt: str, user_prompt: str, model_name: str) -> dict:
-    base_url = os.getenv("AI_BASE_URL", "https://api.openai.com/v1")
+    base_url = (BASE_URL or "https://api.openai.com/v1").rstrip("/")
+    payload: Dict[str, Any] = {
+        "model": model_name,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+        "temperature": 0.7,
+        "max_tokens": 2048,
+    }
+    if JSON_MODE:
+        payload["response_format"] = {"type": "json_object"}
+
     async with httpx.AsyncClient(timeout=TIMEOUT) as client:
         response = await client.post(
             f"{base_url}/chat/completions",
@@ -162,23 +213,19 @@ async def _call_openai(system_prompt: str, user_prompt: str, model_name: str) ->
                 "Authorization": f"Bearer {API_KEY}",
                 "Content-Type": "application/json",
             },
-            json={
-                "model": model_name,
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt},
-                ],
-                "temperature": 0.7,
-                "response_format": {"type": "json_object"} if "gpt-4" in model_name or "gpt-3.5" in model_name else None,
-                "max_tokens": 2048,
-            },
+            json=payload,
         )
         if response.status_code == 401:
             raise AIError("Invalid API key. Please check your AI_API_KEY.")
         if response.status_code == 429:
-            raise AIError(f"Rate limited on {model_name} (429).")
+            detail = ""
+            try:
+                detail = response.json().get("error", {}).get("message", "")
+            except Exception:
+                pass
+            raise AIError(detail or f"Rate limited on {model_name} (429).")
         if response.status_code != 200:
-            logger.error(f"OpenAI error {response.status_code}: {response.text}")
+            logger.error(f"OpenAI-compatible error {response.status_code}: {response.text}")
             raise AIError(f"AI provider returned error {response.status_code}.")
 
         data = response.json()
@@ -295,4 +342,7 @@ def get_ai_status() -> dict:
         "provider": PROVIDER,
         "model": MODEL,
         "fallback_model": FALLBACK_MODEL,
+        "base_url": BASE_URL or None,
+        "embedding_provider": EMBEDDING_PROVIDER,
+        "embedding_model": EMBEDDING_MODEL,
     }

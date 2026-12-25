@@ -25,14 +25,14 @@ from .database import (
     create_spark, update_spark_status, get_graph_data, get_profile,
     update_profile, get_latest_batch_proposals, archive_unselected_batch_proposals
 )
-from .ai import get_ai_status, AIError, generate_embedding
+from .ai import get_ai_status, AIError, fallback_semantic_vector
 from .auth import register_user, login_user, get_current_user_token, get_user_count
 from .engine import (
     generate_concept_suggestion, generate_batch_concept_suggestions,
     generate_dynamic_learning_prompt, generate_active_session_package, save_topic_as_spark,
     complete_session_with_coexplored, get_learning_prompt,
     generate_dynamic_starter_cards, select_starter_topic,
-    create_concept_from_user_thought
+    create_concept_from_user_thought, schedule_spark_embedding
 )
 from .prompts import load_prompts
 
@@ -355,12 +355,13 @@ async def add_spark(req: SparkCreateRequest, username: str = Depends(get_current
     text = req.text.strip()
     if not text:
         raise HTTPException(status_code=400, detail="Spark text cannot be empty")
-    emb = await generate_embedding(text)
     spark = create_spark(
         raw_text=text,
         parent_concept_id=req.parent_concept_id,
-        embedding=emb
+        embedding=fallback_semantic_vector(text)
     )
+    if spark.get("id"):
+        schedule_spark_embedding(spark["id"], text)
     return {"spark": spark}
 
 
