@@ -287,6 +287,99 @@ def get_latest_batch_proposals() -> Dict[str, Dict[str, Any]]:
     return proposals
 
 
+def get_queued_batch_proposals() -> Dict[str, Dict[str, Any]]:
+    """Return pre-computed background vector-ranked proposals waiting in queued status."""
+    conn = get_connection()
+    rows = conn.execute(
+        "SELECT * FROM concepts WHERE status = 'queued' ORDER BY id DESC LIMIT 12"
+    ).fetchall()
+    conn.close()
+
+    proposals: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        d = dict(r)
+        mode = d.get("source_mode") or "adjacent"
+        if mode not in proposals:
+            proposals[mode] = d
+    return proposals
+
+
+def promote_queued_batch_to_suggested(retire_action: str = "proposed_unselected") -> Dict[str, Dict[str, Any]]:
+    """Atomically retire current suggested cards and promote pre-computed queued cards to suggested."""
+    conn = get_connection()
+    queued_rows = conn.execute(
+        "SELECT id, source_mode FROM concepts WHERE status = 'queued' ORDER BY id DESC LIMIT 12"
+    ).fetchall()
+    if not queued_rows:
+        conn.close()
+        return {}
+
+    seen_modes = set()
+    promote_ids = []
+    for r in queued_rows:
+        m = r["source_mode"] or "adjacent"
+        if m not in seen_modes:
+            seen_modes.add(m)
+            promote_ids.append(r["id"])
+
+    if len(promote_ids) < 4:
+        conn.close()
+        return {}
+
+    conn.execute("UPDATE concepts SET status = ? WHERE status = 'suggested'", (retire_action,))
+    placeholders = ",".join("?" for _ in promote_ids)
+    conn.execute(f"UPDATE concepts SET status = 'suggested' WHERE id IN ({placeholders})", promote_ids)
+    conn.execute("UPDATE concepts SET status = 'proposed_unselected' WHERE status = 'queued'")
+    conn.commit()
+    conn.close()
+    return get_latest_batch_proposals()
+
+
+def clear_queued_proposals():
+    """Invalidate stale queued background proposals (e.g. after explicit user taste feedback)."""
+    conn = get_connection()
+    conn.execute("UPDATE concepts SET status = 'proposed_unselected' WHERE status = 'queued'")
+    conn.commit()
+    conn.close()
+
+
+def get_all_concepts_full_with_embeddings(limit: int = 250) -> List[Dict[str, Any]]:
+    """Return full concept metadata + parsed embedding vectors for vector taste profiling & dedup."""
+    conn = get_connection()
+    rows = conn.execute(
+        """SELECT id, title, domain, summary, essence, status, source_mode, feedback, bookmarked,
+                  embedding, created_at, mastered_at
+           FROM concepts
+           WHERE embedding IS NOT NULL
+           ORDER BY id DESC LIMIT ?""",
+        (limit,),
+    ).fetchall()
+    conn.close()
+    res = []
+    for r in rows:
+        d = dict(r)
+        try:
+            vec = json.loads(d["embedding"]) if d.get("embedding") else None
+            d["embedding"] = vec if isinstance(vec, list) else None
+        except Exception:
+            d["embedding"] = None
+        res.append(d)
+    return res
+
+
+def bridge_exists(source_id: int, target_id: int) -> bool:
+    conn = get_connection()
+    row = conn.execute(
+        """SELECT 1 FROM concept_bridges
+           WHERE (source_concept_id = ? AND target_concept_id = ?)
+              OR (source_concept_id = ? AND target_concept_id = ?)
+           LIMIT 1""",
+        (source_id, target_id, target_id, source_id),
+    ).fetchone()
+    conn.close()
+    return row is not None
+
+
 def update_concept_status(concept_id: int, status: str):
     conn = get_connection()
     if status == "mastered":

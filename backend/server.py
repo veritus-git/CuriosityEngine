@@ -25,7 +25,7 @@ from .database import (
     create_concept, update_concept_status, get_mastered_concepts, get_sparks,
     create_spark, update_spark_status, get_graph_data, get_profile,
     update_profile, get_latest_batch_proposals, archive_unselected_batch_proposals,
-    get_session_messages, update_concept_feedback
+    get_session_messages, update_concept_feedback, clear_queued_proposals
 )
 from .ai import get_ai_status, AIError, fallback_semantic_vector, sanitize_obj_dashes
 from .auth import register_user, login_user, get_current_user_token, get_user_count
@@ -385,10 +385,13 @@ async def concept_feedback_route(
     req: ConceptFeedbackRequest,
     username: str = Depends(get_current_user_token),
 ):
-    """Record 1-tap taste feedback (more like this / not my vibe) or bookmark toggle."""
+    """Record 1-tap taste feedback (more like this / not my vibe) or pin toggle, refreshing background vector queue."""
     updated = update_concept_feedback(concept_id, feedback=req.feedback, bookmarked=req.bookmarked)
     if not updated:
         raise HTTPException(status_code=404, detail="Concept not found")
+    # Invalidate stale pre-computed queue so next refresh reflects this brand-new taste vector!
+    clear_queued_proposals()
+    schedule_background_batch_pregen()
     return sanitize_obj_dashes({"concept": updated})
 
 

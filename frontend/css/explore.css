@@ -339,6 +339,13 @@
     100% { background-position: -200% 0; }
 }
 
+.feed-vector-status {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    padding: 0.1rem 0.25rem;
+}
+
 .feed-empty-card {
     grid-column: 1 / -1;
     padding: 2rem 1rem;

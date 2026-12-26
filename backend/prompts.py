@@ -274,6 +274,51 @@ def build_generation_prompts(
     return system_prompt, user_msg
 
 
+def build_candidate_reasoning_prompts(
+    recent_concepts: List[Dict[str, Any]],
+    all_titles: List[str],
+    profile: Optional[Dict[str, Any]] = None,
+    language: Optional[str] = None,
+    inbox_sparks: Optional[List[Dict[str, Any]]] = None,
+    mastered_count: int = 0,
+    previously_proposed: Optional[List[Dict[str, Any]]] = None,
+    recent_user_questions: Optional[List[Dict[str, Any]]] = None,
+    skipped_concepts: Optional[List[Dict[str, Any]]] = None,
+    liked_concepts: Optional[List[Dict[str, Any]]] = None,
+    vector_digest_text: str = "",
+) -> tuple[str, str]:
+    """
+    Build prompts for the multi-candidate Reasoning Strategist (generates explicit reasoning +
+    8 diverse candidates across the 4 roles for downstream bge-m3 vector scoring & MMR selection).
+    """
+    lang = language or (profile.get("language", "pl") if profile else "pl")
+    prompts = load_prompts(lang)
+    _, base_user_ctx_wrapper = build_batch_generation_prompts(
+        recent_concepts=recent_concepts,
+        all_titles=all_titles,
+        profile=profile,
+        language=lang,
+        inbox_sparks=inbox_sparks,
+        mastered_count=mastered_count,
+        previously_proposed=previously_proposed,
+        recent_user_questions=recent_user_questions,
+        skipped_concepts=skipped_concepts,
+        liked_concepts=liked_concepts,
+    )
+
+    full_context = base_user_ctx_wrapper
+    if vector_digest_text and vector_digest_text.strip():
+        full_context = vector_digest_text.strip() + "\n\n" + full_context
+
+    system_prompt = _get(prompts, "batch_candidates_reasoning", "system", default="")
+    lang_instruction = _get(prompts, "language_instruction", default="")
+    system_prompt = system_prompt.replace("{language_instruction}", lang_instruction)
+
+    user_template = _get(prompts, "batch_candidates_reasoning", "user", default="{context}")
+    user_msg = user_template.replace("{context}", full_context)
+    return system_prompt, user_msg
+
+
 def build_batch_generation_prompts(
     recent_concepts: List[Dict[str, Any]],
     all_titles: List[str],

@@ -39,6 +39,7 @@ EMBEDDING_MODEL = os.getenv(
     ),
 ).strip()
 EMBEDDING_TIMEOUT = float(os.getenv("AI_EMBEDDING_TIMEOUT", "30.0"))
+EMBEDDING_BATCH_TIMEOUT = float(os.getenv("AI_EMBEDDING_BATCH_TIMEOUT", "75.0"))
 
 
 class AIError(Exception):
@@ -173,6 +174,46 @@ async def generate_embedding(text: str) -> List[float]:
     return fallback_semantic_vector(text)
 
 
+async def generate_embeddings_batch(texts: List[str]) -> List[List[float]]:
+    """
+    Generate real semantic embeddings for a list of texts in ONE batched Ollama bge-m3 request.
+    Falls back cleanly per-item to deterministic pseudo-vectors if Ollama is unavailable.
+    """
+    if not texts:
+        return []
+
+    cleaned = [(t or "").strip()[:2000] for t in texts]
+    emb_provider = EMBEDDING_PROVIDER
+
+    try:
+        if emb_provider == "ollama":
+            async with httpx.AsyncClient(timeout=EMBEDDING_BATCH_TIMEOUT) as client:
+                resp = await client.post(
+                    f"{OLLAMA_URL}/api/embed",
+                    headers={"Content-Type": "application/json"},
+                    json={
+                        "model": EMBEDDING_MODEL,
+                        "input": cleaned,
+                        "keep_alive": OLLAMA_EMBEDDING_KEEP_ALIVE,
+                    },
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    embeddings = data.get("embeddings")
+                    if isinstance(embeddings, list) and len(embeddings) == len(cleaned):
+                        return [
+                            e if (isinstance(e, list) and len(e) >= 16) else fallback_semantic_vector(cleaned[idx])
+                            for idx, e in enumerate(embeddings)
+                        ]
+    except Exception as e:
+        logger.warning(f"Batch embedding notice ({e}), falling back to sequential/fallback vectors.")
+
+    results: List[List[float]] = []
+    for t in cleaned:
+        results.append(await generate_embedding(t))
+    return results
+
+
 # ─── Chat Completion & JSON Structured Outputs with Fallback ───
 
 async def generate_ai_json(system_prompt: str, user_prompt: str) -> dict:
@@ -225,7 +266,7 @@ async def _call_openai(system_prompt: str, user_prompt: str, model_name: str) ->
             {"role": "user", "content": user_prompt},
         ],
         "temperature": 0.7,
-        "max_tokens": 3072,
+        "max_tokens": 4096,
     }
     if JSON_MODE:
         payload["response_format"] = {"type": "json_object"}

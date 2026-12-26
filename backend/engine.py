@@ -23,14 +23,19 @@ from .database import (
     update_daily_generated_date, get_latest_batch_proposals,
     get_recent_user_questions, get_skipped_or_abandoned_concepts,
     get_liked_concepts, get_daily_paradox_cache, save_daily_paradox_cache,
-    update_concept_feedback
+    update_concept_feedback, get_queued_batch_proposals,
+    promote_queued_batch_to_suggested, clear_queued_proposals
 )
 from .ai import (
-    generate_ai_json, generate_embedding, fallback_semantic_vector,
+    generate_ai_json, generate_embedding, generate_embeddings_batch, fallback_semantic_vector,
     cosine_similarity, stream_ai_chat, sanitize_dashes, AIError
 )
+from .recommender import (
+    FEED_ROLES, build_vector_cognitive_profile, select_best_batch_mmr,
+    sync_semantic_bridges_for_concept, is_real_embedding
+)
 from .prompts import (
-    build_generation_prompts, build_batch_generation_prompts,
+    build_generation_prompts, build_batch_generation_prompts, build_candidate_reasoning_prompts,
     build_dynamic_prompt_synthesis_prompts, build_active_session_synthesis_prompts,
     build_multiconcept_parse_prompts, build_external_learning_prompt,
     build_cold_start_generation_prompts, build_direct_topic_prompts,
@@ -66,18 +71,35 @@ def _track_bg_task(coro) -> None:
     task.add_done_callback(_background_tasks.discard)
 
 
+async def _embed_single_serialized(text: str) -> List[float]:
+    async with _embedding_sem:
+        return await generate_embedding(text)
+
+
+async def _embed_batch_serialized(texts: List[str]) -> List[List[float]]:
+    async with _embedding_sem:
+        return await generate_embeddings_batch(texts)
+
+
 def schedule_concept_embedding(concept_id: int, text: str) -> None:
-    """Compute real semantic embedding in the background and update SQLite without blocking UI."""
+    """Compute real bge-m3 semantic embedding in the background and auto-wire semantic graph bridges."""
     username = current_user.get()
 
     async def _job():
-        async with _embedding_sem:
-            try:
+        token = current_user.set(username)
+        try:
+            async with _embedding_sem:
                 emb = await generate_embedding(text)
-                if emb:
-                    update_concept_embedding(concept_id, emb, username=username)
-            except Exception as e:
-                logger.debug(f"Background concept embedding notice (id={concept_id}): {e}")
+            if emb:
+                update_concept_embedding(concept_id, emb, username=username)
+                if is_real_embedding(emb):
+                    c = get_concept(concept_id)
+                    if c and c.get("status") in ("mastered", "active"):
+                        sync_semantic_bridges_for_concept(concept_id, emb)
+        except Exception as e:
+            logger.debug(f"Background concept embedding notice (id={concept_id}): {e}")
+        finally:
+            current_user.reset(token)
 
     _track_bg_task(_job())
 
@@ -98,14 +120,138 @@ def schedule_spark_embedding(spark_id: int, text: str) -> None:
     _track_bg_task(_job())
 
 
+async def _run_vector_reasoning_pipeline(
+    target_status: str = "suggested",
+    retire_action: str = "skipped",
+) -> Dict[str, Any]:
+    """
+    Core CuriosityEngine v3 Pipeline:
+    1. Build live 1024-dim bge-m3 Vector Cognitive Profile (positive/negative centroids, resonance anchors, frontier).
+    2. Run Reasoning Strategist LLM to analyze taste & propose 8 diverse candidates (2 per feed role).
+    3. Batch-embed all 8 candidates in ONE bge-m3 call.
+    4. Mathematically score & select optimal 4 via Goldilocks role targets + dedup + dislike repulsion + MMR diversity.
+    5. Persist the 4 winners WITH their true 1024-dim bge-m3 embeddings already stored.
+    """
+    profile = get_profile()
+    lang = profile.get("language", "pl")
+    recent = get_recent_concepts(limit=8)
+    mastered = get_mastered_concepts(limit=50)
+    all_titles = get_all_concept_titles()
+    previously_proposed = get_previously_proposed_concepts(limit=20)
+    recent_questions = get_recent_user_questions(limit=10)
+    skipped = get_skipped_or_abandoned_concepts(limit=12)
+    liked = get_liked_concepts(limit=10)
+    inbox_sparks = get_sparks(status="inbox", limit=5)
+
+    # Stage 1: Real 1024-dim Vector Cognitive Profile
+    vec_profile = await build_vector_cognitive_profile(
+        profile=profile,
+        recent_questions=recent_questions,
+        embed_single_fn=_embed_single_serialized,
+        lang=lang,
+    )
+
+    # Stage 2: Reasoning Strategist LLM -> 8 diverse candidates
+    sys_prompt, user_prompt = build_candidate_reasoning_prompts(
+        recent_concepts=recent,
+        all_titles=all_titles,
+        profile=profile,
+        language=lang,
+        inbox_sparks=inbox_sparks,
+        mastered_count=len(mastered),
+        previously_proposed=previously_proposed,
+        recent_user_questions=recent_questions,
+        skipped_concepts=skipped,
+        liked_concepts=liked,
+        vector_digest_text=vec_profile.get("vector_digest_text", ""),
+    )
+
+    parsed = await generate_ai_json(sys_prompt, user_prompt)
+    reasoning_text = (parsed.get("reasoning") or "").strip()
+    if reasoning_text:
+        logger.info(f"[Strategist] {reasoning_text[:280]}")
+
+    raw_candidates = parsed.get("candidates")
+    candidates: List[Dict[str, Any]] = []
+    if isinstance(raw_candidates, list) and raw_candidates:
+        candidates = [c for c in raw_candidates if isinstance(c, dict) and c.get("topic")]
+    else:
+        # Graceful fallback if LLM returned legacy 4-key object
+        for role in FEED_ROLES:
+            item = parsed.get(role)
+            if isinstance(item, dict) and item.get("topic"):
+                item_copy = dict(item)
+                item_copy["role"] = role
+                candidates.append(item_copy)
+
+    if not candidates:
+        raise AIError("Strategist returned no valid candidate concepts.")
+
+    # Stage 3: ONE batched Ollama bge-m3 embedding call for all candidates (capped at 8 for RPi 5 speed)
+    candidates = candidates[:8]
+    cand_texts = [
+        f"{c.get('topic', '')} ({c.get('domain', '')}): {c.get('intuitive_model', '')} {c.get('short_reason', '')}".strip()
+        for c in candidates
+    ]
+    cand_vectors = await _embed_batch_serialized(cand_texts)
+
+    # Stage 4: Mathematical Vector Scoring + Dedup + Dislike Repulsion + MMR Intra-Batch Diversity
+    selected = select_best_batch_mmr(candidates, cand_vectors, vec_profile)
+
+    # Stage 5: Atomically retire old slots & store the 4 winning cards with real 1024-dim embeddings
+    if target_status == "suggested":
+        reject_all_suggested_concepts(new_status=retire_action)
+    elif target_status == "queued":
+        clear_queued_proposals()
+
+    results = {}
+    for role in FEED_ROLES:
+        picked = selected.get(role)
+        if not picked:
+            title = f"Pojęcie ({role})" if lang == "pl" else f"Concept ({role})"
+            domain = "General"
+            summary = "Most asocjacyjny do Twojej wiedzy." if lang == "pl" else "Associative bridge."
+            intuitive_model = "Intuicyjny model pojęcia." if lang == "pl" else "Intuitive concept model."
+            emb_vec = fallback_semantic_vector(f"{title} {domain} {summary}")
+        else:
+            winner, emb_vec, _metrics = picked
+            title = sanitize_dashes(winner["topic"])
+            domain = sanitize_dashes(winner["domain"] or "General")
+            summary = sanitize_dashes(winner["short_reason"] or winner["intuitive_model"])
+            intuitive_model = sanitize_dashes(winner["intuitive_model"] or winner["short_reason"])
+
+        concept = create_concept(
+            title=title,
+            domain=domain,
+            summary=summary,
+            intuitive_model=intuitive_model,
+            difficulty=profile.get("grounding_level", "intermediate"),
+            status=target_status,
+            embedding=emb_vec,
+            source_mode=role,
+        )
+        # Only schedule background embedding if Ollama failed and we had to use 64-dim fallback
+        if not is_real_embedding(emb_vec):
+            schedule_concept_embedding(concept["id"], f"{title} {domain} {summary}")
+        results[role] = concept
+
+    if target_status == "suggested":
+        update_daily_generated_date(date.today().isoformat())
+
+    logger.info(f"Stored {target_status} vector-ranked 4-card batch: {[c['title'] for c in results.values()]}")
+    return results
+
+
 async def generate_batch_concept_suggestions(
     current_action: str = "skipped",
     force: bool = True,
 ) -> Dict[str, Any]:
     """
-    Generate 4 distinct topic proposals across the 4 primary exploration vectors in a single AI call:
-    'adjacent', 'deep_dive', 'cross_domain', and 'mental_fog'.
-    Serialized per-user via asyncio.Lock so concurrent requests never overwrite or duplicate batches.
+    Return today's 4-card feed.
+    - Reuses today's suggested cards when force=False.
+    - Promotes pre-computed background 'queued' vector-ranked cards INSTANTLY if available!
+    - Otherwise runs the full Vector + Reasoning + bge-m3 MMR pipeline synchronously,
+      then silently pre-computes the next queued batch in the background.
     """
     username = current_user.get()
     lock = _get_batch_lock(username)
@@ -119,70 +265,23 @@ async def generate_batch_concept_suggestions(
             if existing and len(existing) >= 4 and is_today:
                 return existing
 
-        # 1. Gather rich context including actual user questions, likes, and dislikes
-        recent = get_recent_concepts(limit=8)
-        mastered = get_mastered_concepts(limit=50)
-        all_titles = get_all_concept_titles()
-        previously_proposed = get_previously_proposed_concepts(limit=20)
-        recent_questions = get_recent_user_questions(limit=10)
-        skipped = get_skipped_or_abandoned_concepts(limit=12)
-        liked = get_liked_concepts(limit=10)
-        inbox_sparks = get_sparks(status="inbox", limit=5)
-        lang = profile.get("language", "pl")
+        # Instant promotion from pre-computed background vector queue!
+        queued = get_queued_batch_proposals()
+        if queued and len(queued) >= 4:
+            promoted = promote_queued_batch_to_suggested(retire_action=current_action)
+            if promoted and len(promoted) >= 4:
+                update_daily_generated_date(today_str)
+                logger.info(f"Instantly promoted queued vector-ranked batch for user={username}")
+                schedule_background_batch_pregen()
+                return promoted
 
-        # 2. Build batch generation prompt
-        sys_prompt, user_prompt = build_batch_generation_prompts(
-            recent_concepts=recent,
-            all_titles=all_titles,
-            profile=profile,
-            language=lang,
-            inbox_sparks=inbox_sparks,
-            mastered_count=len(mastered),
-            previously_proposed=previously_proposed,
-            recent_user_questions=recent_questions,
-            skipped_concepts=skipped,
-            liked_concepts=liked,
+        results = await _run_vector_reasoning_pipeline(
+            target_status="suggested",
+            retire_action=current_action,
         )
 
-        # 3. Generate with AI BEFORE retiring previous suggestions (prevents empty/racy states)
-        parsed = await generate_ai_json(sys_prompt, user_prompt)
-
-        # 4. Now atomically retire previous suggested concepts and store the new 4-vector batch
-        reject_all_suggested_concepts(new_status=current_action)
-
-        vectors = ["adjacent", "deep_dive", "cross_domain", "mental_fog"]
-        results = {}
-
-        for v in vectors:
-            v_data = parsed.get(v)
-            if not v_data or not v_data.get("topic"):
-                title = f"Pojęcie ({v})" if lang == "pl" else f"Concept ({v})"
-                domain = "General"
-                summary = "Most asocjacyjny do Twojej wiedzy." if lang == "pl" else "Associative bridge."
-                intuitive_model = "Intuicyjny model pojęcia." if lang == "pl" else "Intuitive concept model."
-            else:
-                title = sanitize_dashes(v_data.get("topic", "").strip())
-                domain = sanitize_dashes(v_data.get("domain", "General").strip())
-                summary = sanitize_dashes(v_data.get("short_reason", "").strip())
-                intuitive_model = sanitize_dashes(v_data.get("intuitive_model", "").strip())
-
-            emb_text = f"{title} {domain} {summary}"
-            concept = create_concept(
-                title=title,
-                domain=domain,
-                summary=summary,
-                intuitive_model=intuitive_model,
-                difficulty=profile.get("grounding_level", "intermediate"),
-                status="suggested",
-                embedding=fallback_semantic_vector(emb_text),
-                source_mode=v
-            )
-            schedule_concept_embedding(concept["id"], emb_text)
-            results[v] = concept
-
-        update_daily_generated_date(date.today().isoformat())
-        logger.info(f"Generated 4-vector batch proposals: {[c['title'] for c in results.values()]}")
-        return results
+    schedule_background_batch_pregen()
+    return results
 
 
 async def generate_active_session_package(concept_id: int) -> Dict[str, Any]:
@@ -632,6 +731,20 @@ async def leave_active_session_silently(concept_id: int) -> Dict[str, Any]:
 
     # Silently mark explored (mastered) so it appears in History and never locks the user in
     update_concept_status(concept_id, "mastered")
+
+    # Auto-wire bge-m3 semantic bridges into Constellation immediately if embedding is ready
+    raw_emb = concept.get("embedding")
+    if isinstance(raw_emb, str) and raw_emb:
+        try:
+            vec = json.loads(raw_emb)
+            if is_real_embedding(vec):
+                sync_semantic_bridges_for_concept(concept_id, vec)
+        except Exception:
+            pass
+
+    # Refresh background queued batch so next 'Nowe tematy' incorporates this reading
+    clear_queued_proposals()
+    schedule_background_batch_pregen()
 
     # Only run background Auto-Essence if not already synthesized (or if new chat turns happened)
     needs_essence = not (concept.get("essence") or "").strip() or len(messages) >= 2
@@ -1230,7 +1343,10 @@ _pregen_inflight: set = set()
 
 
 def schedule_background_batch_pregen() -> None:
-    """Quietly pre-generate next 4-vector proposals in the background so next open is instant."""
+    """
+    Quietly pre-compute the NEXT 4 vector-ranked cards in the background (status='queued',
+    or 'suggested' if none exist yet) so clicking 'Nowe tematy' or opening tomorrow is instant.
+    """
     username = current_user.get()
     if username in _pregen_inflight:
         return
@@ -1239,11 +1355,16 @@ def schedule_background_batch_pregen() -> None:
         _pregen_inflight.add(username)
         token = current_user.set(username)
         try:
-            existing = get_latest_batch_proposals()
-            if existing and len(existing) >= 4:
-                return
-            await generate_batch_concept_suggestions(current_action="proposed_unselected", force=False)
-            logger.info(f"Pre-generated background daily proposals for user={username}")
+            lock = _get_batch_lock(username)
+            async with lock:
+                existing_suggested = get_latest_batch_proposals()
+                existing_queued = get_queued_batch_proposals()
+                if not existing_suggested or len(existing_suggested) < 4:
+                    await _run_vector_reasoning_pipeline(target_status="suggested", retire_action="proposed_unselected")
+                    logger.info(f"Pre-generated background suggested vector batch for user={username}")
+                elif not existing_queued or len(existing_queued) < 4:
+                    await _run_vector_reasoning_pipeline(target_status="queued", retire_action="proposed_unselected")
+                    logger.info(f"Pre-generated background queued vector batch for user={username}")
         except Exception as e:
             logger.debug(f"Background batch pregen notice for {username}: {e}")
         finally:

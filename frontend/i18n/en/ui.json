@@ -320,6 +320,7 @@
         "unsaved_toast": "Unpinned",
         "back_btn": "← Back to Today",
         "dismiss_card_title": "Not my vibe",
-        "spark_card_title": "Save to Sparks"
+        "spark_card_title": "Save to Sparks",
+        "vector_loading": "Analyzing your vector profile and ranking fresh picks..."
     }
 }

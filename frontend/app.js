@@ -1135,6 +1135,10 @@
         grid.innerHTML = '';
 
         if (state.isLoadingBatch && cards.length === 0) {
+            const status = document.createElement('div');
+            status.className = 'feed-vector-status';
+            status.innerHTML = `<div class="rh-thinking-pill"><span>${escapeHtml(t('feed.vector_loading'))}</span><span class="rh-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
+            grid.appendChild(status);
             for (let i = 0; i < 4; i++) {
                 const sk = document.createElement('div');
                 sk.className = 'feed-card feed-card--skeleton';
@@ -1728,12 +1732,14 @@
         function draw() {
             ctx.clearRect(0, 0, width, height);
 
-            ctx.strokeStyle = 'rgba(99, 102, 241, 0.25)';
-            ctx.lineWidth = 1.2;
             links.forEach(l => {
                 const src = nodeMap.get(l.source);
                 const tgt = nodeMap.get(l.target);
                 if (src && tgt) {
+                    ctx.strokeStyle = l.bridge_type === 'semantic'
+                        ? 'rgba(129, 140, 248, 0.45)'
+                        : 'rgba(99, 102, 241, 0.25)';
+                    ctx.lineWidth = l.bridge_type === 'semantic' ? 1.5 : 1.1;
                     ctx.beginPath();
                     ctx.moveTo(src.x, src.y);
                     ctx.lineTo(tgt.x, tgt.y);
