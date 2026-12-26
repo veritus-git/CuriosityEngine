@@ -51,25 +51,38 @@ def _get_grounding_instruction(level: str, language: str = "en") -> str:
     if language == "pl":
         if level == "ground_zero":
             return (
-                "POZIOM TŁUMACZENIA (Intuicja bez zbędnego żargonu): Tłumacz przystępnie, obrazowo i od fundamentów, "
-                "ale NIGDY nie traktuj użytkownika jak dziecka i NIE wybieraj banalnych szkolnych ciekawostek! "
-                "Użytkownik jest inteligentny i ciekawy świata - chce ambitnych, fascynujących mechanizmów wytłumaczonych jasno i konkretnie."
+                "STYL TŁUMACZENIA (Metoda Feynmana - mądry temat, banalnie proste tłumaczenie): "
+                "Wybieraj ambitne, fascynujące idee (NIE szkolne banały), ale tłumacz je KRYSTALICZNIE PROSTO, jak przy kawie ze znajomym! "
+                "Zawsze zaczynaj od namacalnego obrazu z życia codziennego. Zero hermetycznego żargonu, zero nadętych definicji, krótkie i lekkie zdania. "
+                "Jeśli musisz użyć trudniejszego słowa, od razu wyjaśnij je prostym porównaniem."
             )
         elif level == "deep":
-            return "POZIOM TŁUMACZENIA (Głęboka Woda / Under The Hood): Skup się na ścisłych mechanizmach pod maską, pierwszych zasadach, konkretnych architekturach i nietrywialnych zależnościach."
+            return (
+                "STYL TŁUMACZENIA (Głęboko, ale jasno): Wchodź w realne mechanizmy pod maską, zasady działania i konkretne kompromisy, "
+                "ale pisz klarownie, obrazowo i po ludzku - bez akademickiego bełkotu."
+            )
         else:
-            return "POZIOM TŁUMACZENIA (Średniozaawansowany / Builder): Skup się na tym, jak rzeczy naprawdę działają pod maską, na architekturze, kompromisach inżynieryjnych i łączeniu odległych idei."
+            return (
+                "STYL TŁUMACZENIA (Jasno i konkretnie): Tłumacz jak to naprawdę działa pod maską, używając żywych, codziennych porównań "
+                "i prostego języka. Mądry mechanizm bez akademickiej waty i ciężkiego żargonu."
+            )
     else:
         if level == "ground_zero":
             return (
-                "EXPLANATION LEVEL (Accessible Intuition): Explain clearly from first principles with vivid analogies and minimal jargon, "
-                "but NEVER talk down to the user or pick childish trivia! "
-                "The user is sharp and curious - they want genuinely mind-expanding mechanisms explained with crystal clarity."
+                "EXPLANATION STYLE (Feynman Method - fascinating topic, effortlessly simple explanation): "
+                "Pick genuinely smart, mind-expanding ideas (NEVER childish trivia), but explain them with CRYSTAL CLARITY like a brilliant friend over coffee! "
+                "Start with a vivid everyday mental picture. Zero dense jargon, short readable sentences. If a technical term appears, translate it immediately into plain English."
             )
         elif level == "deep":
-            return "EXPLANATION LEVEL (Deep Dive / Under The Hood): Focus on rigorous under-the-hood mechanisms, first-principles logic, real architectures, and non-trivial tradeoffs."
+            return (
+                "EXPLANATION STYLE (Deep yet crystal clear): Unpack real under-the-hood mechanics, first principles, and tradeoffs, "
+                "while keeping the prose lucid, vivid, and human - never dense academic boilerplate."
+            )
         else:
-            return "EXPLANATION LEVEL (Intermediate / Builder): Focus on real under-the-hood mechanics, system architecture, tradeoffs, and connecting distant ideas."
+            return (
+                "EXPLANATION STYLE (Clear and concrete): Show how things actually work under the hood using vivid everyday analogies "
+                "and plain language. Real insight with zero academic bloat."
+            )
 
 
 def _get_form_of_address_instruction(form: Optional[str], language: str = "en") -> str:
@@ -143,6 +156,7 @@ def build_generation_prompts(
     previously_proposed: Optional[List[Dict[str, Any]]] = None,
     recent_user_questions: Optional[List[Dict[str, Any]]] = None,
     skipped_concepts: Optional[List[Dict[str, Any]]] = None,
+    liked_concepts: Optional[List[Dict[str, Any]]] = None,
 ) -> tuple[str, str]:
     """
     Build system and user prompts for topic generation based on the chosen vector.
@@ -183,6 +197,16 @@ def build_generation_prompts(
                 "Recent questions asked by the user (STRONGEST signal of real intellectual depth and taste - calibrate topic ambition to match!):"
             )
             ctx_parts.append(f"{q_label}\n" + "\n".join(q_lines))
+
+    if liked_concepts:
+        lk_lines = [f"- {c['title']} ({c.get('domain', '')})" for c in liked_concepts[:8] if c.get("title")]
+        if lk_lines:
+            lk_label = (
+                "Tematy, które użytkownik POLUBIŁ lub ZAPISAŁ (dawaj więcej w tym klimacie i na tym poziomie!):"
+                if lang == "pl" else
+                "Topics the user explicitly LIKED or BOOKMARKED (give more with this vibe and depth!):"
+            )
+            ctx_parts.append(f"{lk_label}\n" + "\n".join(lk_lines))
 
     if skipped_concepts:
         sk_lines = [f"- {s['title']} ({s.get('domain', '')})" for s in skipped_concepts[:10] if s.get("title")]
@@ -260,6 +284,7 @@ def build_batch_generation_prompts(
     previously_proposed: Optional[List[Dict[str, Any]]] = None,
     recent_user_questions: Optional[List[Dict[str, Any]]] = None,
     skipped_concepts: Optional[List[Dict[str, Any]]] = None,
+    liked_concepts: Optional[List[Dict[str, Any]]] = None,
 ) -> tuple[str, str]:
     """
     Build prompts to generate 4 distinct topic proposals simultaneously in a single AI request:
@@ -296,6 +321,16 @@ def build_batch_generation_prompts(
                 "Recent questions the user actually asked in threads (KEY signal of their real curiosity and intellectual level - calibrate to this!):"
             )
             ctx_parts.append(f"{q_label}\n" + "\n".join(q_lines))
+
+    if liked_concepts:
+        lk_lines = [f"- {c['title']} ({c.get('domain', '')})" for c in liked_concepts[:8] if c.get("title")]
+        if lk_lines:
+            lk_label = (
+                "Tematy, które użytkownik POLUBIŁ lub ZAPISAŁ (złoty kompas gustu - celuj w ten klimat!):"
+                if lang == "pl" else
+                "Topics the user explicitly LIKED or BOOKMARKED (gold standard for their taste!):"
+            )
+            ctx_parts.append(f"{lk_label}\n" + "\n".join(lk_lines))
 
     if skipped_concepts:
         sk_lines = [f"- {s['title']} ({s.get('domain', '')})" for s in skipped_concepts[:10] if s.get("title")]

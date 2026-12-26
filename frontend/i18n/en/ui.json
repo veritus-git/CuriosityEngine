@@ -6,8 +6,8 @@
     },
     "nav": {
         "brand": "CuriosityEngine",
-        "compass": "Compass",
-        "constellation": "Constellation",
+        "compass": "Today",
+        "constellation": "Map",
         "sparks": "Sparks ({n})",
         "history": "History",
         "settings": "Settings",
@@ -219,10 +219,13 @@
         "back_btn": "← Back to Compass"
     },
     "history": {
-        "title": "Learning Archive",
+        "title": "Exploration History",
         "back_btn": "← Back",
         "empty": "No history yet. Your journey begins with your first topic.",
-        "open_thread": "Open thread"
+        "empty_saved": "No saved topics yet. Tap the star inside any thread to pin it here.",
+        "open_thread": "Open thread",
+        "filter_all": "All",
+        "filter_saved": "Saved"
     },
     "settings": {
         "title": "Settings",
@@ -297,5 +300,26 @@
     "daily": {
         "badge": "Daily Dose",
         "pregenerated_hint": "Ready for today"
+    },
+    "feed": {
+        "eyebrow": "Today",
+        "title": "What sparks your curiosity?",
+        "spotlight_placeholder": "What's on your mind? Ask anything...",
+        "refresh_btn": "Fresh picks",
+        "tag_adjacent": "Connected to you",
+        "tag_deep_dive": "Under the hood",
+        "tag_cross_domain": "Wild leap",
+        "tag_mental_fog": "Pure wonder",
+        "save_btn": "Save",
+        "saved_btn": "Saved",
+        "like_btn": "More like this",
+        "dislike_btn": "Not my vibe",
+        "liked_toast": "Noted - more topics like this!",
+        "disliked_toast": "Got it, steering elsewhere.",
+        "saved_toast": "Pinned to Saved",
+        "unsaved_toast": "Removed from Saved",
+        "back_btn": "← Back to Today",
+        "dismiss_card_title": "Not my vibe",
+        "spark_card_title": "Save to Sparks"
     }
 }

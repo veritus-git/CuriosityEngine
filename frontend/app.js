@@ -258,7 +258,11 @@
         coldStartCards: [],
         batchProposals: null,
         activeVector: 'adjacent',
-        isLoadingBatch: false
+        isLoadingBatch: false,
+        dailyParadox: null,
+        isLoadingParadox: false,
+        historyItems: [],
+        historyFilter: 'all'
     };
 
     let _batchInFlightPromise = null;
@@ -1038,9 +1042,9 @@
             showView('DASHBOARD');
             return;
         }
-        // Reuse existing loaded 4-vector batch unless user explicitly requested a shuffle
-        if (!forceReroll && state.batchProposals && Object.keys(state.batchProposals).length >= 4) {
-            state.concept = state.batchProposals[state.activeVector] || Object.values(state.batchProposals)[0] || null;
+        // Reuse existing loaded batch unless user explicitly requested fresh picks
+        const existingCount = state.batchProposals ? Object.values(state.batchProposals).filter(c => c && c.feedback !== -1).length : 0;
+        if (!forceReroll && existingCount > 0) {
             renderDashboard('discovery');
             showView('DASHBOARD');
             return;
@@ -1053,22 +1057,19 @@
         const seq = ++_batchReqSeq;
         state.isLoadingBatch = true;
         const rerollBtn = $('#btn-dashboard-reroll-batch');
-        const heroEl = $('.discovery-split-hero');
         if (rerollBtn) {
             rerollBtn.classList.add('loading');
             rerollBtn.disabled = true;
         }
-        if (heroEl) heroEl.classList.add('is-loading');
+        renderDailyFeed();
 
         const promise = (async () => {
             try {
                 const data = await api('POST', '/api/topics/batch-suggest', { force: Boolean(forceReroll) });
-                // Ignore stale responses or if user already entered an active Focus session
                 if (seq !== _batchReqSeq || (state.concept && state.concept.status === 'active')) {
                     return;
                 }
                 state.batchProposals = data.proposals || {};
-                state.concept = state.batchProposals[state.activeVector] || Object.values(state.batchProposals)[0] || null;
                 state.coldStartActive = false;
             } catch (err) {
                 if (seq === _batchReqSeq) {
@@ -1082,7 +1083,6 @@
                         rerollBtn.classList.remove('loading');
                         rerollBtn.disabled = false;
                     }
-                    if (heroEl) heroEl.classList.remove('is-loading');
                     if (!(state.concept && state.concept.status === 'active')) {
                         renderDashboard('discovery');
                         showView('DASHBOARD');
@@ -1095,25 +1095,298 @@
         return promise;
     }
 
-    function applyDiscoveryContentSmooth(elements) {
-        elements.forEach(el => {
-            if (!el) return;
-            el.classList.remove('animate-fade-in-up');
-            void el.offsetWidth;
-            el.classList.add('animate-fade-in-up');
+    const FEED_VECTOR_ORDER = ['adjacent', 'deep_dive', 'cross_domain', 'mental_fog'];
+
+    function getFeedVectorLabel(vector) {
+        const keyMap = {
+            adjacent: 'feed.tag_adjacent',
+            deep_dive: 'feed.tag_deep_dive',
+            cross_domain: 'feed.tag_cross_domain',
+            mental_fog: 'feed.tag_mental_fog',
+        };
+        return t(keyMap[vector] || 'feed.tag_adjacent');
+    }
+
+    function renderDailyFeed() {
+        const grid = $('#feed-cards-grid');
+        if (!grid) return;
+
+        const proposals = state.batchProposals || {};
+        const cards = FEED_VECTOR_ORDER
+            .map(v => proposals[v])
+            .filter(c => c && c.id && c.feedback !== -1);
+
+        // Also include any remaining proposals with other keys
+        Object.values(proposals).forEach(c => {
+            if (c && c.id && c.feedback !== -1 && !cards.some(x => x.id === c.id)) {
+                cards.push(c);
+            }
+        });
+
+        grid.innerHTML = '';
+
+        if (state.isLoadingBatch && cards.length === 0) {
+            for (let i = 0; i < 4; i++) {
+                const sk = document.createElement('div');
+                sk.className = 'feed-card feed-card--skeleton';
+                sk.innerHTML = `
+                    <div class="skel-line skel-line--sm"></div>
+                    <div class="skel-line skel-line--lg"></div>
+                    <div class="skel-line skel-line--md"></div>
+                    <div class="skel-line skel-line--md"></div>
+                `;
+                grid.appendChild(sk);
+            }
+            return;
+        }
+
+        if (cards.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'feed-empty-card';
+            empty.innerHTML = `<p>${escapeHtml(t('focus_card.loading'))}</p>`;
+            grid.appendChild(empty);
+            return;
+        }
+
+        cards.forEach((concept, idx) => {
+            const vec = concept.source_mode || FEED_VECTOR_ORDER[idx] || 'adjacent';
+            const card = document.createElement('article');
+            card.className = 'feed-card';
+            card.dataset.vector = vec;
+            card.tabIndex = 0;
+            card.setAttribute('role', 'button');
+
+            const domainStr = sanitizeDashes(concept.domain || '');
+            const tagLabel = getFeedVectorLabel(vec);
+            const teaser = sanitizeDashes(concept.intuitive_model || concept.summary || '');
+
+            card.innerHTML = `
+                <div class="feed-card__meta">
+                    <span class="feed-card__dot feed-card__dot--${escapeHtml(vec)}" aria-hidden="true"></span>
+                    <span class="feed-card__eyebrow">${escapeHtml(tagLabel)}${domainStr ? ' · ' + escapeHtml(domainStr) : ''}</span>
+                </div>
+                <h2 class="feed-card__title">${escapeHtml(concept.title)}</h2>
+                <p class="feed-card__teaser">${escapeHtml(teaser)}</p>
+                <div class="feed-card__footer">
+                    <span class="feed-card__cta">${escapeHtml(t('focus_card.accept_btn'))} →</span>
+                    <div class="feed-card__quick-actions">
+                        <button type="button" class="feed-card__icon-btn btn-feed-spark" title="${escapeHtml(t('feed.spark_card_title'))}" aria-label="${escapeHtml(t('feed.spark_card_title'))}">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                            </svg>
+                        </button>
+                        <button type="button" class="feed-card__icon-btn btn-feed-dismiss" title="${escapeHtml(t('feed.dismiss_card_title'))}" aria-label="${escapeHtml(t('feed.dismiss_card_title'))}">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            card.addEventListener('click', (e) => {
+                if (e.target.closest('.feed-card__icon-btn')) return;
+                openFeedConcept(concept);
+            });
+            card.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    if (e.target.closest('.feed-card__icon-btn')) return;
+                    e.preventDefault();
+                    openFeedConcept(concept);
+                }
+            });
+
+            card.querySelector('.btn-feed-spark')?.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                try {
+                    await api('POST', '/api/topics/save-to-sparks', {
+                        title: concept.title,
+                        domain: concept.domain || 'General',
+                        summary: concept.summary || '',
+                        concept_id: concept.id
+                    });
+                    state.sparksCount = (state.sparksCount || 0) + 1;
+                    updateSparksNavBadge(state.sparksCount);
+                    showToast(t('focus_card.saved_to_sparks_toast'));
+                } catch (err) {
+                    showToast(err.message || t('errors.server_down'));
+                }
+            });
+
+            card.querySelector('.btn-feed-dismiss')?.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                concept.feedback = -1;
+                card.classList.add('feed-card--dismissing');
+                setTimeout(() => card.remove(), 220);
+                showToast(t('feed.disliked_toast'));
+                api('POST', `/api/topics/${concept.id}/feedback`, { feedback: -1 }).catch(() => {});
+            });
+
+            grid.appendChild(card);
         });
     }
 
-    // ─── Dashboard 2-Stage Rendering (Discovery vs Focus) ───
+    async function openFeedConcept(concept) {
+        if (!concept || !concept.id) return;
+        try {
+            const res = await api('POST', `/api/topics/${concept.id}/activate`);
+            state.concept = res.concept;
+            state.prompt = res.prompt;
+            state.messages = res.messages || [];
+            state.chips = res.chips || [];
+            state.relatedConcepts = res.related_concepts || [];
+            renderDashboard('focus');
+            if (res.needs_intro && state.concept?.id) {
+                streamActiveIntro(state.concept.id);
+            }
+        } catch (err) {
+            showToast(err.message || t('errors.server_down'));
+        }
+    }
+
+    async function leaveActiveFocus() {
+        const leavingId = state.concept?.id;
+        state.isStreaming = false;
+        state.concept = null;
+        state.prompt = null;
+        state.messages = [];
+        state.chips = [];
+        renderDashboard('discovery');
+        showView('DASHBOARD');
+
+        if (leavingId) {
+            try {
+                const res = await api('POST', `/api/topics/${leavingId}/leave`);
+                if (res && res.proposals && Object.keys(res.proposals).length > 0) {
+                    state.batchProposals = res.proposals;
+                    if (!state.concept && state.view === 'DASHBOARD') {
+                        renderDailyFeed();
+                    }
+                }
+            } catch (_) {
+                // Silent background save; ignore transient errors on exit
+            }
+        }
+    }
+
+    function syncFocusFeedbackUI() {
+        const c = state.concept;
+        const isBookmarked = Boolean(c && Number(c.bookmarked) === 1);
+        const fb = Number(c?.feedback || 0);
+
+        ['#btn-mobile-focus-bookmark', '#btn-focus-bookmark-desktop'].forEach(sel => {
+            const btn = $(sel);
+            if (!btn) return;
+            btn.classList.toggle('is-active', isBookmarked);
+            const star = btn.querySelector('.focus-bookmark-star');
+            const lbl = btn.querySelector('.focus-bookmark-label');
+            if (star) star.textContent = isBookmarked ? '★' : '☆';
+            if (lbl) lbl.textContent = isBookmarked ? t('feed.saved_btn') : t('feed.save_btn');
+        });
+
+        $('#btn-focus-like')?.classList.toggle('is-active', fb === 1);
+        $('#btn-focus-dislike')?.classList.toggle('is-active', fb === -1);
+    }
+
+    async function toggleFocusBookmark() {
+        if (!state.concept?.id) return;
+        const nextVal = !(Number(state.concept.bookmarked) === 1);
+        state.concept.bookmarked = nextVal ? 1 : 0;
+        syncFocusFeedbackUI();
+        showToast(nextVal ? t('feed.saved_toast') : t('feed.unsaved_toast'));
+        try {
+            const res = await api('POST', `/api/topics/${state.concept.id}/feedback`, { bookmarked: nextVal });
+            if (res.concept) state.concept = res.concept;
+        } catch (err) {
+            showToast(err.message || t('errors.server_down'));
+        }
+    }
+
+    async function setFocusTaste(val) {
+        if (!state.concept?.id) return;
+        const current = Number(state.concept.feedback || 0);
+        const nextVal = (current === val) ? 0 : val;
+        state.concept.feedback = nextVal;
+        syncFocusFeedbackUI();
+        if (nextVal === 1) showToast(t('feed.liked_toast'));
+        else if (nextVal === -1) showToast(t('feed.disliked_toast'));
+        try {
+            const res = await api('POST', `/api/topics/${state.concept.id}/feedback`, { feedback: nextVal });
+            if (res.concept) state.concept = res.concept;
+        } catch (err) {
+            showToast(err.message || t('errors.server_down'));
+        }
+    }
+
+    async function loadDailyParadox(forceRefresh = false) {
+        if (state.isLoadingParadox) return;
+        if (!forceRefresh && state.dailyParadox) {
+            renderInlineParadox(state.dailyParadox);
+            return;
+        }
+        const loadingEl = $('#feed-paradox-loading');
+        const bodyEl = $('#feed-paradox-body');
+        if (loadingEl) loadingEl.hidden = false;
+        if (bodyEl) bodyEl.hidden = true;
+
+        state.isLoadingParadox = true;
+        try {
+            const p = await api('GET', `/api/paradox/daily${forceRefresh ? '?refresh=true' : ''}`);
+            state.dailyParadox = p;
+            renderInlineParadox(p);
+        } catch (_) {
+            if (loadingEl) loadingEl.hidden = true;
+        } finally {
+            state.isLoadingParadox = false;
+        }
+    }
+
+    function renderInlineParadox(p) {
+        const loadingEl = $('#feed-paradox-loading');
+        const bodyEl = $('#feed-paradox-body');
+        const qEl = $('#feed-paradox-question');
+        const optsEl = $('#feed-paradox-options');
+        const revEl = $('#feed-paradox-reveal');
+        if (!p || !bodyEl || !optsEl) return;
+
+        if (loadingEl) loadingEl.hidden = true;
+        bodyEl.hidden = false;
+        if (revEl) revEl.hidden = true;
+        if (qEl) qEl.textContent = sanitizeDashes(p.question || '');
+
+        optsEl.innerHTML = '';
+        (p.options || []).forEach((optText, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'paradox-option';
+            btn.textContent = sanitizeDashes(optText);
+            btn.addEventListener('click', () => {
+                optsEl.querySelectorAll('.paradox-option').forEach((b, i) => {
+                    b.disabled = true;
+                    if (i === p.correct_index) b.classList.add('paradox-option--correct');
+                    else if (i === idx) b.classList.add('paradox-option--wrong');
+                });
+                const vEl = $('#feed-paradox-verdict');
+                if (vEl) vEl.textContent = (idx === p.correct_index) ? t('paradox.hit_label') : t('paradox.miss_label');
+                const rtEl = $('#feed-paradox-reveal-title');
+                if (rtEl) rtEl.textContent = sanitizeDashes(p.reveal_title || '');
+                const rbEl = $('#feed-paradox-reveal-body');
+                if (rbEl) rbEl.innerHTML = renderMarkdown(p.reveal_explanation || '');
+                if (revEl) revEl.hidden = false;
+            });
+            optsEl.appendChild(btn);
+        });
+    }
+
+    // ─── Dashboard 2-Stage Rendering (Editorial Daily Feed vs Focus Reader) ───
     function renderDashboard(mode = 'discovery') {
-        // Enforce focus mode if an active concept is currently in progress
         if (state.concept && state.concept.status === 'active') {
             mode = 'focus';
         }
 
         const stageDiscovery = $('#dashboard-stage-discovery');
         const stageFocus = $('#dashboard-stage-focus');
-
         const isFocus = (mode === 'focus');
 
         if (isFocus) {
@@ -1147,12 +1420,12 @@
                 }
             }
 
+            syncFocusFeedbackUI();
             renderRabbitHole();
 
-            document.body.setAttribute('data-vector-theme', state.concept?.source_mode || state.activeVector || 'adjacent');
+            document.body.setAttribute('data-vector-theme', state.concept?.source_mode || 'adjacent');
             document.body.setAttribute('data-focus-active', '');
 
-            // Reset scroll position and initialize 60fps cover / hero animation
             const mainEl = $('#main');
             if (mainEl) mainEl.scrollTop = 0;
             initFocusHeroScroll();
@@ -1162,46 +1435,20 @@
             const fHeroMain = $('#focus-sticky-hero');
             if (fHeroMain) fHeroMain.hidden = true;
             document.body.removeAttribute('data-focus-active');
+            document.body.setAttribute('data-vector-theme', 'adjacent');
 
-            // Resolve concept for active vector from batch proposals if available
-            if (state.batchProposals && Object.keys(state.batchProposals).length > 0) {
-                state.concept = state.batchProposals[state.activeVector] || Object.values(state.batchProposals)[0] || null;
-            }
-
-            if (!state.concept) {
-                if (!state.isLoadingBatch) {
-                    loadBatchSuggestions(false);
-                }
-                return;
-            }
-
-            document.body.setAttribute('data-vector-theme', state.activeVector);
-
-            // Update active state on vector pills
-            $$('#dashboard-vector-pills .vector-pill').forEach(pill => {
-                pill.classList.toggle('active', pill.dataset.vector === state.activeVector);
-            });
-
-            const dTitle = $('#discovery-concept-title');
-            const dDomain = $('#discovery-concept-domain');
-            const dReason = $('#discovery-concept-reason');
-            const dReasonBox = $('.discovery-reason-box');
-            const dModel = $('#discovery-concept-model');
-
-            if (state.concept) {
-                if (dDomain) dDomain.textContent = sanitizeDashes(state.concept.domain || 'General');
-                if (dTitle) dTitle.textContent = sanitizeDashes(state.concept.title || '');
-                if (dReason) dReason.textContent = sanitizeDashes(state.concept.summary || '');
-                if (dModel) dModel.textContent = sanitizeDashes(state.concept.intuitive_model || state.concept.summary || '');
+            const hasProposals = state.batchProposals && Object.values(state.batchProposals).some(c => c && c.feedback !== -1);
+            if (!hasProposals && !state.isLoadingBatch) {
+                loadBatchSuggestions(false);
             } else {
-                if (dDomain) dDomain.textContent = 'System';
-                if (dTitle) dTitle.textContent = 'Błąd Generowania';
-                if (dReason) dReason.textContent = 'Nie udało się pobrać tematów. Spróbuj ponownie.';
-                if (dModel) dModel.textContent = '';
+                renderDailyFeed();
             }
 
-            // Crisp zero-jump GPU-only fade transition (no typewriter height jumping!)
-            applyDiscoveryContentSmooth([dDomain, dTitle, dReasonBox, dModel]);
+            if (!state.dailyParadox && !state.isLoadingParadox) {
+                loadDailyParadox(false);
+            } else if (state.dailyParadox) {
+                renderInlineParadox(state.dailyParadox);
+            }
         }
     }
 
@@ -1506,45 +1753,56 @@
         draw();
     }
 
-    // ─── History Archive ───
-    async function loadHistoryArchive() {
+    // ─── History Archive (with All / Saved filter) ───
+    function renderHistoryList() {
         const listEl = $('#history-list');
         const emptyEl = $('#history-empty');
         if (!listEl) return;
         listEl.innerHTML = '';
 
+        const filtered = (state.historyItems || []).filter(item =>
+            state.historyFilter === 'saved' ? Number(item.bookmarked) === 1 : true
+        );
+
+        if (filtered.length === 0) {
+            if (emptyEl) {
+                emptyEl.textContent = state.historyFilter === 'saved' ? t('history.empty_saved') : t('history.empty');
+                emptyEl.hidden = false;
+            }
+            return;
+        }
+        if (emptyEl) emptyEl.hidden = true;
+
+        filtered.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'history-card history-card--interactive';
+            const starHtml = Number(item.bookmarked) === 1 ? '<span class="history-card__star" aria-label="Saved">★</span>' : '';
+            const essenceHtml = item.essence
+                ? `<p class="history-card__essence">${escapeHtml(item.essence)}</p>`
+                : `<p style="font-size: var(--fs-sm); color: var(--text-secondary); margin: 0;">${escapeHtml(item.summary || '')}</p>`;
+            card.innerHTML = `
+                <div class="history-card__main">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; width: 100%;">
+                        <h4 class="history-card__title">${starHtml}${escapeHtml(item.title)}</h4>
+                        <span class="domain-tag">${escapeHtml(item.domain || 'General')}</span>
+                    </div>
+                    ${essenceHtml}
+                    <div class="history-card__footer">
+                        <span class="history-card__date">${item.mastered_at ? new Date(item.mastered_at).toLocaleDateString() : ''}</span>
+                        <span style="font-size: 0.78rem; color: var(--vector-accent-light); font-weight: 600;">${escapeHtml(t('history.open_thread'))} →</span>
+                    </div>
+                </div>
+            `;
+            card.addEventListener('click', () => reopenHistoryConcept(item.id));
+            listEl.appendChild(card);
+        });
+    }
+
+    async function loadHistoryArchive() {
         try {
             const data = await api('GET', '/api/history?limit=100');
-            const items = data.items || [];
-
-            if (items.length === 0) {
-                if (emptyEl) emptyEl.hidden = false;
-                return;
-            }
-            if (emptyEl) emptyEl.hidden = true;
-
-            items.forEach(item => {
-                const card = document.createElement('div');
-                card.className = 'history-card history-card--interactive';
-                const essenceHtml = item.essence
-                    ? `<p class="history-card__essence">✦ ${escapeHtml(item.essence)}</p>`
-                    : `<p style="font-size: var(--fs-sm); color: var(--text-secondary); margin: 0;">${escapeHtml(item.summary || '')}</p>`;
-                card.innerHTML = `
-                    <div class="history-card__main">
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; width: 100%;">
-                            <h4 class="history-card__title">${escapeHtml(item.title)}</h4>
-                            <span class="domain-tag">${escapeHtml(item.domain || 'General')}</span>
-                        </div>
-                        ${essenceHtml}
-                        <div class="history-card__footer">
-                            <span class="history-card__date">${item.mastered_at ? new Date(item.mastered_at).toLocaleDateString() : ''}</span>
-                            <span style="font-size: 0.78rem; color: var(--vector-accent-light); font-weight: 600;">${escapeHtml(t('history.open_thread'))} →</span>
-                        </div>
-                    </div>
-                `;
-                card.addEventListener('click', () => reopenHistoryConcept(item.id));
-                listEl.appendChild(card);
-            });
+            state.historyItems = data.items || [];
+            renderHistoryList();
         } catch (err) {
             console.error('Failed to load history:', err);
         }
@@ -2049,7 +2307,7 @@
                     $('#spark-modal-backdrop').hidden = true;
                     setGlobalLoading(true, 'loading.generating');
                     try {
-                        const res = await api('POST', '/api/topics/from-thought', {
+                        const res = await api('POST', '/api/topics/from-thought-fast', {
                             thought: s.raw_text,
                             language: langCode
                         });
@@ -2062,6 +2320,9 @@
                         state.coldStartActive = false;
                         renderDashboard('focus');
                         showView('DASHBOARD');
+                        if (res.needs_intro && state.concept?.id) {
+                            streamActiveIntro(state.concept.id);
+                        }
                     } catch (err) {
                         showToast(err.message || t('errors.server_down'));
                     } finally {
@@ -2111,12 +2372,7 @@
             state.username = data.username || localStorage.getItem('curiosity_username') || 'User';
             if (data.username) localStorage.setItem('curiosity_username', data.username);
             state.batchProposals = data.batch_proposals || {};
-            state.concept = data.concept;
-            if (!state.concept && state.batchProposals && state.batchProposals[state.activeVector]) {
-                state.concept = state.batchProposals[state.activeVector];
-            } else if (!state.concept && state.batchProposals && Object.keys(state.batchProposals).length > 0) {
-                state.concept = Object.values(state.batchProposals)[0];
-            }
+            state.concept = (data.state === 'CONCEPT_ACTIVE') ? data.concept : null;
             state.prompt = data.prompt;
             state.messages = data.messages || [];
             state.chips = data.chips || [];
@@ -2146,11 +2402,12 @@
                     if (data.needs_intro && state.concept?.id) {
                         streamActiveIntro(state.concept.id);
                     }
-                } else if (state.concept) {
+                } else if (Object.keys(state.batchProposals || {}).length > 0) {
                     renderDashboard('discovery');
                     showView('DASHBOARD');
                 } else {
-                    await loadBatchSuggestions();
+                    showView('DASHBOARD');
+                    renderDashboard('discovery');
                 }
             }
         } catch (err) {
@@ -2570,8 +2827,12 @@
             showView('SETTINGS');
         });
         $('#btn-mobile-nav-dashboard')?.addEventListener('click', () => {
-            showView('DASHBOARD');
-            renderDashboard();
+            if (state.concept && state.concept.status === 'active') {
+                leaveActiveFocus();
+            } else {
+                showView('DASHBOARD');
+                renderDashboard('discovery');
+            }
         });
         $('#btn-mobile-nav-sparks')?.addEventListener('click', () => {
             loadSparksList();
@@ -2606,79 +2867,118 @@
         $('#btn-history-back')?.addEventListener('click', () => showView('DASHBOARD'));
         $('#btn-settings-back')?.addEventListener('click', () => showView('DASHBOARD'));
 
-        // Dashboard Stage 1: Discovery Actions (Instant activate + live SSE intro stream!)
-        $('#btn-discovery-explore')?.addEventListener('click', async () => {
-            if (!state.concept) return;
-            const btn = $('#btn-discovery-explore');
-            if (btn) btn.classList.add('loading');
+        // History Filter Pills (All / Saved)
+        $$('#history-filter-pills .history-filter-pill').forEach(btn => {
+            btn.addEventListener('click', () => {
+                $$('#history-filter-pills .history-filter-pill').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                state.historyFilter = btn.dataset.filter || 'all';
+                renderHistoryList();
+            });
+        });
+
+        // Daily Feed: Spotlight "O czym myślisz?" instant streaming search
+        $('#feed-spotlight-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const input = $('#feed-spotlight-input');
+            const thought = (input?.value || '').trim();
+            if (!thought) return;
+
+            const btn = $('#btn-feed-spotlight-submit');
+            if (btn) btn.disabled = true;
+            setGlobalLoading(true, 'loading.generating');
             try {
-                const res = await api('POST', `/api/topics/${state.concept.id}/activate`);
+                const res = await api('POST', '/api/topics/from-thought-fast', {
+                    thought,
+                    language: langCode
+                });
                 state.concept = res.concept;
                 state.prompt = res.prompt;
                 state.messages = res.messages || [];
                 state.chips = res.chips || [];
                 state.relatedConcepts = res.related_concepts || [];
+                state.coldStartActive = false;
+                if (input) input.value = '';
                 renderDashboard('focus');
+                showView('DASHBOARD');
                 if (res.needs_intro && state.concept?.id) {
                     streamActiveIntro(state.concept.id);
                 }
             } catch (err) {
-                showToast(err.message);
+                showToast(err.message || t('errors.server_down'));
+            } finally {
+                if (btn) btn.disabled = false;
+                setGlobalLoading(false);
+            }
+        });
+
+        // Daily Feed: Inline Paradox Card Actions
+        $('#btn-feed-paradox-next')?.addEventListener('click', () => loadDailyParadox(true));
+        $('#btn-feed-paradox-dive')?.addEventListener('click', async () => {
+            if (!state.dailyParadox) return;
+            const btn = $('#btn-feed-paradox-dive');
+            if (btn) btn.classList.add('loading');
+            try {
+                const res = await api('POST', '/api/paradox/adopt', state.dailyParadox);
+                state.concept = res.concept;
+                state.prompt = res.prompt;
+                state.messages = res.messages || [];
+                state.chips = res.chips || [];
+                state.relatedConcepts = res.related_concepts || [];
+                state.coldStartActive = false;
+                renderDashboard('focus');
+                showView('DASHBOARD');
+            } catch (err) {
+                showToast(err.message || t('errors.server_down'));
             } finally {
                 if (btn) btn.classList.remove('loading');
             }
         });
 
-        // Cinematic mobile cover tap-to-scroll cue
-        $('#btn-focus-cover-scroll')?.addEventListener('click', () => {
-            $('#focus-reading-body')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        // Daily Feed: Inline World Incursion Card Actions
+        $('#btn-feed-incursion-random')?.addEventListener('click', async () => {
+            try {
+                const pair = await api('GET', '/api/incursion/random-pair');
+                if ($('#input-feed-incursion-a')) $('#input-feed-incursion-a').value = sanitizeDashes(pair.world_a || '');
+                if ($('#input-feed-incursion-b')) $('#input-feed-incursion-b').value = sanitizeDashes(pair.world_b || '');
+            } catch (err) {
+                showToast(err.message || t('errors.server_down'));
+            }
         });
 
-        // Mobile Focus Topbar Actions (Finish & Back/Abandon)
-        $('#btn-mobile-focus-finish')?.addEventListener('click', () => {
-            $('#btn-focus-finish')?.click();
-        });
-        $('#btn-mobile-focus-abandon')?.addEventListener('click', () => {
-            $('#btn-focus-abandon')?.click();
+        $('#feed-incursion-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const wa = ($('#input-feed-incursion-a')?.value || '').trim();
+            const wb = ($('#input-feed-incursion-b')?.value || '').trim();
+            if (!wa || !wb) return;
+            const btn = $('#btn-feed-incursion-submit');
+            if (btn) btn.classList.add('loading');
+            setGlobalLoading(true, 'incursion.loading');
+            try {
+                const res = await api('POST', '/api/incursion', { world_a: wa, world_b: wb });
+                state.concept = res.concept;
+                state.prompt = res.prompt;
+                state.messages = res.messages || [];
+                state.chips = res.chips || [];
+                state.relatedConcepts = res.related_concepts || [];
+                state.coldStartActive = false;
+                renderDashboard('focus');
+                showView('DASHBOARD');
+            } catch (err) {
+                showToast(err.message || t('errors.server_down'));
+            } finally {
+                if (btn) btn.classList.remove('loading');
+                setGlobalLoading(false);
+            }
         });
 
-        // Mobile Left/Right Swipe Gesture to flip between 4 Curiosity Vectors (strict threshold to prevent accidental flips)
-        const discoveryStage = $('#dashboard-stage-discovery');
-        if (discoveryStage) {
-            const vectorOrder = ['adjacent', 'deep_dive', 'cross_domain', 'mental_fog'];
-            let touchStartX = 0;
-            let touchStartY = 0;
-            let swipeEligible = false;
-            discoveryStage.addEventListener('touchstart', (e) => {
-                if (e.touches.length !== 1 || state.isLoadingBatch) {
-                    swipeEligible = false;
-                    return;
-                }
-                if (e.target.closest('button, a, input, textarea, select')) {
-                    swipeEligible = false;
-                    return;
-                }
-                swipeEligible = true;
-                touchStartX = e.touches[0].clientX;
-                touchStartY = e.touches[0].clientY;
-            }, { passive: true });
-            discoveryStage.addEventListener('touchend', (e) => {
-                if (!swipeEligible || e.changedTouches.length !== 1) return;
-                swipeEligible = false;
-                const dx = e.changedTouches[0].clientX - touchStartX;
-                const dy = e.changedTouches[0].clientY - touchStartY;
-                if (Math.abs(dx) > 72 && Math.abs(dx) > Math.abs(dy) * 2.1) {
-                    const idx = vectorOrder.indexOf(state.activeVector);
-                    if (idx !== -1) {
-                        const nextIdx = dx < 0
-                            ? (idx + 1) % vectorOrder.length
-                            : (idx - 1 + vectorOrder.length) % vectorOrder.length;
-                        state.activeVector = vectorOrder[nextIdx];
-                        renderDashboard('discovery');
-                    }
-                }
-            }, { passive: true });
-        }
+        // Effortless Zero-Lock-In Back from Focus Reader + 1-Tap Bookmark & Taste Training
+        $('#btn-mobile-focus-abandon')?.addEventListener('click', () => leaveActiveFocus());
+        $('#btn-focus-back-desktop')?.addEventListener('click', () => leaveActiveFocus());
+        $('#btn-mobile-focus-bookmark')?.addEventListener('click', () => toggleFocusBookmark());
+        $('#btn-focus-bookmark-desktop')?.addEventListener('click', () => toggleFocusBookmark());
+        $('#btn-focus-like')?.addEventListener('click', () => setFocusTaste(1));
+        $('#btn-focus-dislike')?.addEventListener('click', () => setFocusTaste(-1));
 
         $('#btn-discovery-save-spark')?.addEventListener('click', async () => {
             if (!state.concept) return;

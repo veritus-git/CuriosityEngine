@@ -24,20 +24,20 @@ from .database import (
     create_concept, update_concept_status, get_mastered_concepts, get_sparks,
     create_spark, update_spark_status, get_graph_data, get_profile,
     update_profile, get_latest_batch_proposals, archive_unselected_batch_proposals,
-    get_session_messages
+    get_session_messages, update_concept_feedback
 )
 from .ai import get_ai_status, AIError, fallback_semantic_vector, sanitize_obj_dashes
 from .auth import register_user, login_user, get_current_user_token, get_user_count
 from .engine import (
     generate_concept_suggestion, generate_batch_concept_suggestions,
     generate_dynamic_learning_prompt, generate_active_session_package, save_topic_as_spark,
-    complete_session_with_coexplored, get_learning_prompt,
+    complete_session_with_coexplored, leave_active_session_silently, get_learning_prompt,
     generate_dynamic_starter_cards, select_starter_topic,
-    create_concept_from_user_thought, schedule_spark_embedding,
+    create_concept_from_user_thought, create_concept_from_thought_fast, schedule_spark_embedding,
     stream_concept_intro, activate_starter_fast,
     stream_rabbit_hole_turn, find_related_concepts_for_concept,
     pick_random_incursion_pair, trigger_incursion,
-    generate_paradox_puzzle, adopt_paradox_as_session,
+    generate_paradox_puzzle, get_or_generate_daily_paradox, adopt_paradox_as_session,
     schedule_background_batch_pregen, _parse_concept_chips
 )
 from .prompts import load_prompts
@@ -123,6 +123,10 @@ class ParadoxAdoptRequest(BaseModel):
     domain: str = "General"
     reveal_explanation: str
     chips: List[str] = Field(default_factory=list)
+
+class ConceptFeedbackRequest(BaseModel):
+    feedback: Optional[int] = None
+    bookmarked: Optional[bool] = None
 
 
 # ─── Auth Routes ───
@@ -337,12 +341,15 @@ async def select_starter_fast_route(req: SelectStarterTopicRequest, username: st
 
 @app.post("/api/topics/{concept_id}/activate")
 async def activate_concept_fast(concept_id: int, username: str = Depends(get_current_user_token)):
-    """Instantly activate a suggested concept so Focus opens immediately and streams the intro live."""
+    """Instantly open a topic in Focus Reader without erasing the rest of today's Daily Feed!"""
     concept = get_concept(concept_id)
     if not concept:
         raise HTTPException(status_code=404, detail="Concept not found")
+    # Silently save any previously open active concept so there is zero lock-in
+    prev_active = get_active_concept()
+    if prev_active and prev_active["id"] != concept_id:
+        await leave_active_session_silently(prev_active["id"])
     update_concept_status(concept_id, "active")
-    archive_unselected_batch_proposals(exclude_id=concept_id)
     updated = get_concept(concept_id)
     msgs = get_session_messages(concept_id, limit=60)
     needs_intro = len((updated.get("intuitive_model") or "").strip()) < 360
@@ -355,6 +362,29 @@ async def activate_concept_fast(concept_id: int, username: str = Depends(get_cur
         "messages": msgs,
         "state": "CONCEPT_ACTIVE",
     })
+
+
+@app.post("/api/topics/{concept_id}/leave")
+async def leave_topic_route(concept_id: int, username: str = Depends(get_current_user_token)):
+    """Effortlessly leave Focus Reader back to the Daily Feed, silently saving to History & Graph."""
+    res = await leave_active_session_silently(concept_id)
+    return sanitize_obj_dashes({
+        "result": res,
+        "proposals": get_latest_batch_proposals(),
+    })
+
+
+@app.post("/api/topics/{concept_id}/feedback")
+async def concept_feedback_route(
+    concept_id: int,
+    req: ConceptFeedbackRequest,
+    username: str = Depends(get_current_user_token),
+):
+    """Record 1-tap taste feedback (more like this / not my vibe) or bookmark toggle."""
+    updated = update_concept_feedback(concept_id, feedback=req.feedback, bookmarked=req.bookmarked)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Concept not found")
+    return sanitize_obj_dashes({"concept": updated})
 
 
 @app.post("/api/topics/{concept_id}/intro/stream")
@@ -480,13 +510,25 @@ async def run_incursion(req: IncursionRequest, username: str = Depends(get_curre
 
 # ─── Paradoks (Break Intuition Mode) ───
 
+@app.get("/api/paradox/daily")
+async def get_daily_paradox_route(refresh: bool = False, username: str = Depends(get_current_user_token)):
+    ai_status = get_ai_status()
+    if not ai_status["configured"]:
+        raise HTTPException(status_code=400, detail="AI is not configured.")
+    try:
+        return sanitize_obj_dashes(await get_or_generate_daily_paradox(force_refresh=refresh))
+    except Exception as e:
+        logger.exception("Error loading daily Paradox puzzle")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @app.post("/api/paradox")
 async def create_paradox_puzzle(username: str = Depends(get_current_user_token)):
     ai_status = get_ai_status()
     if not ai_status["configured"]:
         raise HTTPException(status_code=400, detail="AI is not configured.")
     try:
-        return await generate_paradox_puzzle()
+        return sanitize_obj_dashes(await get_or_generate_daily_paradox(force_refresh=True))
     except Exception as e:
         logger.exception("Error generating Paradox puzzle")
         raise HTTPException(status_code=500, detail=str(e))
@@ -674,6 +716,33 @@ async def regenerate_cold_start_route(req: RegenerateColdStartRequest, username:
     )
     update_profile(starter_cards=cards)
     return {"cards": cards}
+
+
+@app.post("/api/topics/from-thought-fast")
+async def create_topic_from_thought_fast_route(req: CustomThoughtColdStartRequest, username: str = Depends(get_current_user_token)):
+    """Fast Spotlight route: creates concept and immediately lets Focus stream its micro-essay live."""
+    ai_status = get_ai_status()
+    if not ai_status["configured"]:
+        raise HTTPException(status_code=400, detail="AI is not configured.")
+    try:
+        prev_active = get_active_concept()
+        if prev_active:
+            await leave_active_session_silently(prev_active["id"])
+        profile = get_profile()
+        target_lang = req.language or profile.get("language", "pl")
+        concept = await create_concept_from_thought_fast(req.thought, language=target_lang)
+        return sanitize_obj_dashes({
+            "concept": concept,
+            "prompt": get_learning_prompt(concept["id"]),
+            "needs_intro": True,
+            "chips": [],
+            "related_concepts": find_related_concepts_for_concept(concept, top_k=3),
+            "messages": [],
+            "state": "CONCEPT_ACTIVE",
+        })
+    except Exception as e:
+        logger.exception("Error creating fast concept from thought")
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.post("/api/topics/from-thought")

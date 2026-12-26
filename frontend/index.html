@@ -24,15 +24,15 @@
 
     <link rel="icon" type="image/png" href="/assets/icon-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
-    <link rel="stylesheet" href="/css/base.css?v=12">
+    <link rel="stylesheet" href="/css/base.css?v=13">
     <link rel="stylesheet" href="/css/components.css?v=8">
     <link rel="stylesheet" href="/css/landing.css?v=5">
     <link rel="stylesheet" href="/css/auth.css?v=3">
     <link rel="stylesheet" href="/css/onboarding.css?v=4">
     <link rel="stylesheet" href="/css/dashboard.css?v=3">
     <link rel="stylesheet" href="/css/focus.css?v=16">
-    <link rel="stylesheet" href="/css/explore.css?v=5">
-    <link rel="stylesheet" href="/css/mobile.css?v=7">
+    <link rel="stylesheet" href="/css/explore.css?v=6">
+    <link rel="stylesheet" href="/css/mobile.css?v=8">
 </head>
 
 <body>
@@ -65,10 +65,10 @@
             </div>
 
             <nav class="topbar__nav">
-                <!-- Mobile Focus Finish Pill (Visible ONLY on mobile during active Focus session) -->
-                <button type="button" class="mobile-focus-finish-btn" id="btn-mobile-focus-finish">
-                    <span aria-hidden="true">✓</span>
-                    <span data-i18n="focus_card.finish_btn"></span>
+                <!-- Mobile Focus Bookmark Pill (Visible ONLY on mobile during active Focus session) -->
+                <button type="button" class="mobile-focus-finish-btn" id="btn-mobile-focus-bookmark">
+                    <span class="focus-bookmark-star" aria-hidden="true">☆</span>
+                    <span class="focus-bookmark-label" data-i18n="feed.save_btn"></span>
                 </button>
                 <!-- Nav links (Only shown when authenticated on dashboard/constellation/history) -->
                 <div class="topbar__nav-links" id="topbar-nav-links" hidden>
@@ -653,135 +653,103 @@
             <section class="view view--dashboard" id="view-dashboard" hidden aria-label="Curiosity Dashboard">
                 <div class="view__content dashboard-container">
 
-                    <!-- STAGE 1: CONCEPT DISCOVERY (ASYMMETRIC SPLIT LAYOUT) -->
+                    <!-- STAGE 1: EDITORIAL DAILY FEED (Spotlight + 4 Topic Cards + Inline Paradox + Inline Inkursja) -->
                     <div class="dashboard-stage dashboard-stage--discovery" id="dashboard-stage-discovery">
+                        <div class="daily-feed" id="daily-feed">
 
-                        <div class="discovery-split-hero">
-
-                            <!-- LEFT COLUMN (~1.3fr width, Topic Title + Domain Pill + Most Logiczny) -->
-                            <div class="discovery-col discovery-col--left">
-                                <div class="discovery-badge-row">
-                                    <span class="domain-pill" id="discovery-concept-domain"></span>
+                            <div class="feed-header">
+                                <div class="feed-header__titles">
+                                    <span class="feed-header__eyebrow" data-i18n="feed.eyebrow"></span>
+                                    <h1 class="feed-header__title" id="greeting-title" data-i18n="feed.title"></h1>
                                 </div>
-                                <h1 class="discovery-hero__title" id="discovery-concept-title"></h1>
-
-                                <!-- Most Logiczny (Zaraz pod tematem po lewej stronie) -->
-                                <div class="discovery-reason-box">
-                                    <span class="discovery-text-label discovery-text-label--reason"
-                                        data-i18n="focus_card.why_label"></span>
-                                    <p class="discovery-reason-text" id="discovery-concept-reason"></p>
-                                </div>
-                            </div>
-
-                            <!-- RIGHT COLUMN (Intuicja & Wprowadzenie + Przyciski akcji wyrównane do lewej krawędzi wstępu) -->
-                            <div class="discovery-col discovery-col--right">
-                                <div class="discovery-text-block discovery-text-block--model">
-                                    <span class="discovery-text-label discovery-text-label--model"
-                                        data-i18n="focus_card.model_label"></span>
-                                    <p class="discovery-text-content" id="discovery-concept-model"></p>
-                                </div>
-
-                                <div class="discovery-actions">
-                                    <button type="button" class="btn btn--ghost btn--save-spark"
-                                        id="btn-discovery-save-spark" data-i18n-title="focus_card.save_to_sparks_btn">
-                                        <svg class="btn-icon-svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                                            stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                            stroke-linejoin="round">
-                                            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                                        </svg>
-                                        <span class="btn__text" data-i18n="focus_card.save_to_sparks_btn"></span>
-                                    </button>
-                                    <button type="button" class="btn btn--primary btn--explore"
-                                        id="btn-discovery-explore">
-                                        <span class="btn__text" data-i18n="focus_card.accept_btn"></span>
-                                        <svg class="btn-arrow-svg" width="16" height="16" viewBox="0 0 24 24"
-                                            fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
-                                            stroke-linejoin="round">
-                                            <line x1="5" y1="12" x2="19" y2="12"></line>
-                                            <polyline points="12 5 19 12 12 19"></polyline>
-                                        </svg>
-                                    </button>
-                                </div>
-                            </div>
-
-                        </div>
-
-                        <!-- 4 VECTOR CATEGORY SELECTOR BAR (Bottom Horizontal Bar) -->
-                        <div class="vector-switcher-bar">
-                            <div class="vector-pills-row" id="dashboard-vector-pills">
-                                <button type="button" class="vector-pill active" data-vector="adjacent">
-                                    <span class="vector-pill__icon">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-                                            stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                            stroke-linejoin="round">
-                                            <circle cx="6" cy="6" r="3"></circle>
-                                            <circle cx="18" cy="18" r="3"></circle>
-                                            <path d="M8.59 13.51l6.83 3.98"></path>
-                                            <path d="M15.41 6.51l-6.82 3.98"></path>
-                                        </svg>
-                                    </span>
-                                    <span class="vector-pill__text vector-pill__text--desktop" data-i18n="compass.adjacent"></span>
-                                    <span class="vector-pill__text vector-pill__text--mobile" data-i18n="compass.adjacent_short"></span>
-                                </button>
-                                <button type="button" class="vector-pill" data-vector="deep_dive">
-                                    <span class="vector-pill__icon">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-                                            stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                            stroke-linejoin="round">
-                                            <polyline points="7 13 12 18 17 13"></polyline>
-                                            <polyline points="7 6 12 11 17 6"></polyline>
-                                        </svg>
-                                    </span>
-                                    <span class="vector-pill__text vector-pill__text--desktop" data-i18n="compass.deep_dive"></span>
-                                    <span class="vector-pill__text vector-pill__text--mobile" data-i18n="compass.deep_dive_short"></span>
-                                </button>
-                                <button type="button" class="vector-pill" data-vector="cross_domain">
-                                    <span class="vector-pill__icon">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-                                            stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                            stroke-linejoin="round">
-                                            <circle cx="12" cy="12" r="10"></circle>
-                                            <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
-                                            <path d="M2 12h20"></path>
-                                        </svg>
-                                    </span>
-                                    <span class="vector-pill__text vector-pill__text--desktop" data-i18n="compass.cross_domain"></span>
-                                    <span class="vector-pill__text vector-pill__text--mobile" data-i18n="compass.cross_domain_short"></span>
-                                </button>
-                                <button type="button" class="vector-pill" data-vector="mental_fog">
-                                    <span class="vector-pill__icon">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-                                            stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                            stroke-linejoin="round">
-                                            <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
-                                        </svg>
-                                    </span>
-                                    <span class="vector-pill__text vector-pill__text--desktop" data-i18n="compass.mental_fog"></span>
-                                    <span class="vector-pill__text vector-pill__text--mobile" data-i18n="compass.mental_fog_short"></span>
-                                </button>
-                            </div>
-                            <div class="discovery-special-row">
-                                <button type="button" class="special-mode-pill special-mode-pill--incursion" id="btn-open-incursion">
-                                    <span aria-hidden="true">✦</span>
-                                    <span data-i18n="incursion.badge"></span>
-                                </button>
-                                <button type="button" class="special-mode-pill special-mode-pill--paradox" id="btn-open-paradox">
-                                    <span aria-hidden="true">?</span>
-                                    <span data-i18n="paradox.btn_label"></span>
-                                </button>
-                                <button type="button" class="btn-text-reroll-batch" id="btn-dashboard-reroll-batch">
-                                    <svg class="btn-reroll__icon" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                                <button type="button" class="feed-refresh-btn" id="btn-dashboard-reroll-batch">
+                                    <svg class="btn-reroll__icon" width="14" height="14" viewBox="0 0 24 24" fill="none"
                                         stroke="currentColor" stroke-width="2" stroke-linecap="round"
                                         stroke-linejoin="round">
                                         <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
                                     </svg>
-                                    <span class="btn-text-reroll__label vector-pill__text--desktop" data-i18n="focus_card.reroll_batch_btn"></span>
-                                    <span class="btn-text-reroll__label vector-pill__text--mobile" data-i18n="focus_card.reroll_short"></span>
+                                    <span class="feed-refresh-btn__text" data-i18n="feed.refresh_btn"></span>
                                     <span class="btn__loader" aria-hidden="true"></span>
                                 </button>
                             </div>
-                        </div>
 
+                            <!-- Spotlight "O czym myślisz?" Bar -->
+                            <form class="feed-spotlight" id="feed-spotlight-form">
+                                <svg class="feed-spotlight__icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                                    aria-hidden="true">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                </svg>
+                                <input type="text" class="feed-spotlight__input" id="feed-spotlight-input"
+                                    autocomplete="off" data-i18n-placeholder="feed.spotlight_placeholder">
+                                <button type="submit" class="feed-spotlight__submit" id="btn-feed-spotlight-submit"
+                                    aria-label="Explore">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                                        <polyline points="12 5 19 12 12 19"></polyline>
+                                    </svg>
+                                </button>
+                            </form>
+
+                            <!-- 4 Curated Topic Cards -->
+                            <div class="feed-cards-grid" id="feed-cards-grid"></div>
+
+                            <!-- Inline Interactive Paradox Card -->
+                            <section class="feed-special-card feed-paradox-card" id="feed-paradox-card" aria-label="Paradox">
+                                <div class="feed-special-card__head">
+                                    <span class="feed-card__eyebrow" data-i18n="paradox.badge"></span>
+                                    <button type="button" class="feed-inline-action" id="btn-feed-paradox-next"
+                                        data-i18n="paradox.next_btn"></button>
+                                </div>
+                                <div class="feed-paradox-loading" id="feed-paradox-loading">
+                                    <div class="rh-thinking-pill">
+                                        <span data-i18n="paradox.loading"></span>
+                                        <span class="rh-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                                    </div>
+                                </div>
+                                <div class="feed-paradox-body" id="feed-paradox-body" hidden>
+                                    <p class="feed-paradox-question" id="feed-paradox-question"></p>
+                                    <div class="paradox-options" id="feed-paradox-options"></div>
+                                    <div class="paradox-reveal-box" id="feed-paradox-reveal" hidden>
+                                        <span class="paradox-verdict" id="feed-paradox-verdict"></span>
+                                        <h3 class="paradox-reveal-title" id="feed-paradox-reveal-title"></h3>
+                                        <div class="paradox-reveal-body" id="feed-paradox-reveal-body"></div>
+                                        <button type="button" class="btn btn--primary btn--small feed-paradox-dive-btn"
+                                            id="btn-feed-paradox-dive">
+                                            <span class="btn__text" data-i18n="paradox.dive_btn"></span>
+                                            <span class="btn__loader" aria-hidden="true"></span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- Inline World Incursion Card -->
+                            <section class="feed-special-card feed-incursion-card" id="feed-incursion-card" aria-label="Incursion">
+                                <div class="feed-special-card__head">
+                                    <span class="feed-card__eyebrow" data-i18n="incursion.badge"></span>
+                                    <button type="button" class="feed-inline-action" id="btn-feed-incursion-random"
+                                        data-i18n="incursion.random_btn"></button>
+                                </div>
+                                <p class="feed-incursion-desc" data-i18n="incursion.subtitle"></p>
+                                <form class="feed-incursion-form" id="feed-incursion-form">
+                                    <div class="feed-incursion-inputs">
+                                        <input type="text" class="input feed-incursion-input" id="input-feed-incursion-a"
+                                            required data-i18n-placeholder="incursion.world_a_placeholder">
+                                        <span class="feed-incursion-cross" aria-hidden="true">×</span>
+                                        <input type="text" class="input feed-incursion-input" id="input-feed-incursion-b"
+                                            required data-i18n-placeholder="incursion.world_b_placeholder">
+                                    </div>
+                                    <button type="submit" class="btn btn--secondary feed-incursion-submit"
+                                        id="btn-feed-incursion-submit">
+                                        <span class="btn__text" data-i18n="incursion.collide_btn"></span>
+                                        <span class="btn__loader" aria-hidden="true"></span>
+                                    </button>
+                                </form>
+                            </section>
+
+                        </div>
                     </div>
 
                     <!-- STAGE 2: FOCUS & ACTIVE EXPLORATION (PURE EDITORIAL COCKPIT) -->
@@ -813,6 +781,22 @@
                                     <!-- Editorial Micro-Essay Document (Streams Live!) -->
                                     <article class="focus-article" id="focus-concept-model"></article>
 
+                                    <!-- Lightweight 1-Tap Taste Feedback Row (Trains algorithm silently) -->
+                                    <div class="focus-taste-bar" id="focus-taste-bar">
+                                        <button type="button" class="focus-taste-btn" id="btn-focus-like">
+                                            <span aria-hidden="true">↑</span>
+                                            <span data-i18n="feed.like_btn"></span>
+                                        </button>
+                                        <button type="button" class="focus-taste-btn" id="btn-focus-dislike">
+                                            <span aria-hidden="true">↓</span>
+                                            <span data-i18n="feed.dislike_btn"></span>
+                                        </button>
+                                        <button type="button" class="focus-taste-btn focus-taste-btn--desktop-only" id="btn-focus-bookmark-desktop">
+                                            <span class="focus-bookmark-star" aria-hidden="true">☆</span>
+                                            <span class="focus-bookmark-label" data-i18n="feed.save_btn"></span>
+                                        </button>
+                                    </div>
+
                                     <!-- Built-in Interactive Rabbit-Hole Exploration Thread -->
                                     <section class="rabbit-hole-section" id="rabbit-hole-section" aria-label="Rabbit Hole Exploration">
                                         <div class="rh-section-divider">
@@ -828,21 +812,10 @@
                                 </div>
                             </div>
 
-                            <!-- Fluid Session Action Dock -->
+                            <!-- Clean Desktop Back Action (Zero homework modal!) -->
                             <div class="focus-dock-actions">
-                                <button type="button" class="btn btn--primary btn--lg btn--finish-glow"
-                                    id="btn-focus-finish">
-                                    <span class="icon">✓</span>
-                                    <span class="btn__text" data-i18n="focus_card.finish_btn"></span>
-                                </button>
-                                <button type="button" class="btn-text-abandon" id="btn-focus-abandon">
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                                    </svg>
-                                    <span data-i18n="focus_card.abandon_btn"></span>
-                                </button>
+                                <button type="button" class="btn btn--ghost" id="btn-focus-back-desktop"
+                                    data-i18n="feed.back_btn"></button>
                             </div>
                         </div>
                     </div>
@@ -874,6 +847,10 @@
                 <div class="view__content view__content--wide">
                     <div class="history-header">
                         <h1 class="page-title" data-i18n="history.title"></h1>
+                        <div class="history-filter-pills" id="history-filter-pills">
+                            <button type="button" class="history-filter-pill active" data-filter="all" data-i18n="history.filter_all"></button>
+                            <button type="button" class="history-filter-pill" data-filter="saved" data-i18n="history.filter_saved"></button>
+                        </div>
                         <button class="btn btn--ghost btn--small" id="btn-history-back"
                             data-i18n="history.back_btn"></button>
                     </div>
@@ -1145,7 +1122,7 @@
 
     <!-- Application Scripts -->
     <script src="/js/router.js?v=3"></script>
-    <script src="/app.js?v=22"></script>
+    <script src="/app.js?v=23"></script>
 </body>
 
 </html>

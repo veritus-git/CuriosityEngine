@@ -684,210 +684,66 @@
         font-size: 0.88rem !important;
     }
 
-    /* --- 5. Mobile-First Discovery: Clean 1-Screen Layout (ZERO Scroll Needed!) --- */
-    .vector-pill__text--desktop {
-        display: none !important;
-    }
-
-    .vector-pill__text--mobile {
-        display: inline !important;
-    }
-
+    /* --- 5. Mobile-First Editorial Daily Feed (Clean Scrollable Stream) --- */
     .view--dashboard {
-        justify-content: stretch !important;
+        justify-content: flex-start !important;
         flex: 1 1 auto;
         min-height: 0;
-        height: 100%;
+        height: auto;
     }
 
     .dashboard-container {
         margin: 0 !important;
-        padding: 0.15rem 0 0.25rem 0 !important;
-        justify-content: stretch !important;
+        padding: 0 !important;
+        justify-content: flex-start !important;
         flex: 1 1 auto;
         min-height: 0;
-        height: 100%;
+        height: auto;
     }
 
     .dashboard-stage--discovery {
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: space-between !important;
-        flex: 1 1 auto;
-        min-height: 0;
+        display: block !important;
         width: 100%;
-        gap: 0.65rem;
     }
 
-    /* Put vector switcher cleanly at TOP + special row at BOTTOM using CSS flex + display:contents */
-    .vector-switcher-bar {
-        display: contents !important;
+    .daily-feed {
+        padding: 0.1rem 0 1.25rem 0;
+        gap: 0.95rem;
     }
 
-    .vector-pills-row {
-        order: 1;
-        display: grid !important;
-        grid-template-columns: repeat(4, 1fr) !important;
-        gap: 0.35rem !important;
+    .feed-header__title {
+        font-size: 1.55rem;
+    }
+
+    .feed-cards-grid {
+        grid-template-columns: 1fr !important;
+        gap: 0.8rem;
+    }
+
+    .feed-card {
+        padding: 1.15rem 1.15rem 0.95rem 1.15rem;
+        border-radius: 18px;
+    }
+
+    .feed-card__title {
+        font-size: 1.12rem;
+    }
+
+    .feed-incursion-inputs {
+        grid-template-columns: 1fr !important;
+        gap: 0.45rem;
+    }
+
+    .feed-incursion-cross {
+        font-size: 0.9rem;
+    }
+
+    .feed-incursion-submit {
         width: 100%;
-        padding: 0.25rem;
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.07);
-        border-radius: 14px;
     }
 
-    .vector-pill {
-        width: 100%;
-        flex-direction: column;
-        justify-content: center;
-        gap: 0.2rem;
-        min-height: 46px;
-        padding: 0.35rem 0.2rem !important;
-        font-size: 0.7rem !important;
-        border-radius: 10px !important;
-        border-color: transparent !important;
-        background: transparent !important;
-        text-align: center;
-    }
-
-    .vector-pill__icon svg {
-        width: 15px;
-        height: 15px;
-    }
-
-    .vector-pill__text {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        max-width: 100%;
-    }
-
-    /* Centered Airy Hero Card in middle of screen */
-    .discovery-split-hero {
-        order: 2;
-        flex: 1;
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: center !important;
-        gap: 1.1rem !important;
-        min-height: auto !important;
-        padding: 0.5rem 0.25rem;
-    }
-
-    .discovery-col--left {
-        min-height: auto !important;
-        gap: 0.5rem !important;
-    }
-
-    .discovery-badge-row {
-        margin-bottom: 0.1rem !important;
-    }
-
-    .discovery-hero__title {
-        font-size: clamp(1.9rem, 8.2vw, 2.5rem) !important;
-        line-height: 1.12 !important;
-        letter-spacing: -0.03em !important;
-    }
-
-    /* Hide redundant double-explanation on mobile - show ONLY ONE clean teaser */
-    .discovery-reason-box {
+    .focus-taste-btn--desktop-only {
         display: none !important;
-    }
-
-    .discovery-col--right {
-        position: static !important;
-        max-width: 100% !important;
-        min-height: auto !important;
-        height: auto !important;
-        padding-top: 0 !important;
-        gap: 1.35rem !important;
-    }
-
-    .discovery-text-block--model {
-        margin-bottom: 0 !important;
-        min-height: 4.9rem !important;
-        padding: 0 !important;
-        background: transparent !important;
-        border: none !important;
-    }
-
-    .discovery-text-block--model .discovery-text-label {
-        display: none !important;
-    }
-
-    .discovery-text-content {
-        font-size: 1.02rem !important;
-        line-height: 1.62 !important;
-        color: rgba(255, 255, 255, 0.74) !important;
-    }
-
-    /* Side-by-side compact Action Row: Explore + compact Spark icon button */
-    .discovery-actions {
-        position: static !important;
-        flex-direction: row-reverse !important;
-        align-items: center !important;
-        width: 100% !important;
-        gap: 0.6rem !important;
-        margin-top: 0.2rem;
-    }
-
-    .btn--explore {
-        flex: 1 !important;
-        width: auto !important;
-        min-height: 52px !important;
-        padding: 0.85rem 1.25rem !important;
-        font-size: 0.98rem !important;
-        border-radius: 16px !important;
-    }
-
-    .btn--save-spark {
-        width: 52px !important;
-        min-width: 52px !important;
-        height: 52px !important;
-        min-height: 52px !important;
-        padding: 0 !important;
-        border-radius: 16px !important;
-        flex-shrink: 0;
-    }
-
-    .btn--save-spark .btn__text {
-        display: none !important;
-    }
-
-    .btn--save-spark .btn-icon-svg {
-        width: 18px;
-        height: 18px;
-    }
-
-    /* Quiet Minimalist Monochrome Utility Row (Inkursja / Paradoks / Inne) */
-    .discovery-special-row {
-        order: 3;
-        width: 100%;
-        display: grid !important;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 0.35rem !important;
-        margin-top: 0 !important;
-        padding: 0.5rem 0 0.1rem 0;
-        border-top: 1px solid rgba(255, 255, 255, 0.06);
-    }
-
-    .special-mode-pill,
-    .btn-text-reroll-batch {
-        justify-content: center;
-        min-height: 40px;
-        padding: 0.4rem 0.5rem !important;
-        font-size: 0.8rem !important;
-        font-weight: 500;
-        color: var(--text-tertiary);
-        background: transparent !important;
-        border: 1px solid transparent !important;
-        border-radius: 12px;
-    }
-
-    .special-mode-pill:active,
-    .btn-text-reroll-batch:active {
-        background: rgba(255, 255, 255, 0.06) !important;
-        color: #ffffff;
     }
 
     /* --- 6. Mobile-First Focus: Clean Editorial Article + Non-Overlapping Bottom Composer --- */

@@ -21,7 +21,9 @@ from .database import (
     get_profile, get_all_concepts_with_embeddings, get_sparks_with_embeddings,
     get_previously_proposed_concepts, add_session_message, get_session_messages,
     update_daily_generated_date, get_latest_batch_proposals,
-    get_recent_user_questions, get_skipped_or_abandoned_concepts
+    get_recent_user_questions, get_skipped_or_abandoned_concepts,
+    get_liked_concepts, get_daily_paradox_cache, save_daily_paradox_cache,
+    update_concept_feedback
 )
 from .ai import (
     generate_ai_json, generate_embedding, fallback_semantic_vector,
@@ -114,13 +116,14 @@ async def generate_batch_concept_suggestions(
             if existing and len(existing) >= 4:
                 return existing
 
-        # 1. Gather rich context including actual user questions and skipped topics
+        # 1. Gather rich context including actual user questions, likes, and dislikes
         recent = get_recent_concepts(limit=8)
         mastered = get_mastered_concepts(limit=50)
         all_titles = get_all_concept_titles()
         previously_proposed = get_previously_proposed_concepts(limit=20)
         recent_questions = get_recent_user_questions(limit=10)
         skipped = get_skipped_or_abandoned_concepts(limit=12)
+        liked = get_liked_concepts(limit=10)
         inbox_sparks = get_sparks(status="inbox", limit=5)
         profile = get_profile()
         lang = profile.get("language", "pl")
@@ -136,6 +139,7 @@ async def generate_batch_concept_suggestions(
             previously_proposed=previously_proposed,
             recent_user_questions=recent_questions,
             skipped_concepts=skipped,
+            liked_concepts=liked,
         )
 
         # 3. Generate with AI BEFORE retiring previous suggestions (prevents empty/racy states)
@@ -414,6 +418,7 @@ async def generate_concept_suggestion(
     previously_proposed = get_previously_proposed_concepts(limit=20)
     recent_questions = get_recent_user_questions(limit=10)
     skipped = get_skipped_or_abandoned_concepts(limit=12)
+    liked = get_liked_concepts(limit=10)
     profile = get_profile()
 
     extra_context = user_input
@@ -444,6 +449,7 @@ async def generate_concept_suggestion(
         previously_proposed=previously_proposed,
         recent_user_questions=recent_questions,
         skipped_concepts=skipped,
+        liked_concepts=liked,
     )
 
     # 4. Generate with AI
@@ -598,6 +604,118 @@ async def complete_session_with_coexplored(
 
     _track_bg_task(_post_complete_enrichment())
     return result
+
+
+async def leave_active_session_silently(concept_id: int) -> Dict[str, Any]:
+    """
+    Effortless zero-guilt exit from Focus Reader back to the Daily Feed.
+    If the concept has real content or chat history, silently marks it explored (mastered)
+    and distills its essence in the background if not yet distilled - ZERO modal friction.
+    """
+    concept = get_concept(concept_id)
+    if not concept:
+        return {"status": "not_found"}
+
+    intro_len = len((concept.get("intuitive_model") or "").strip())
+    messages = get_session_messages(concept_id, limit=40)
+    has_substance = intro_len >= 180 or len(messages) > 0
+
+    if not has_substance and not concept.get("mastered_at"):
+        # User left before reading - restore to suggested cleanly
+        update_concept_status(concept_id, "suggested")
+        return {"status": "returned_to_feed"}
+
+    # Silently mark explored (mastered) so it appears in History and never locks the user in
+    update_concept_status(concept_id, "mastered")
+
+    # Only run background Auto-Essence if not already synthesized (or if new chat turns happened)
+    needs_essence = not (concept.get("essence") or "").strip() or len(messages) >= 2
+    if needs_essence:
+        username = current_user.get()
+        profile = get_profile()
+        transcript = "\n".join(
+            f"{m['role'].upper()}: {m['content'][:500]}"
+            for m in messages
+        ).strip()
+
+        async def _silent_essence_job():
+            token = current_user.set(username)
+            try:
+                sys_p, user_p = build_session_essence_prompts(
+                    concept=concept,
+                    transcript=transcript or (concept.get("intuitive_model") or concept.get("summary") or ""),
+                    notes=None,
+                    profile=profile,
+                )
+                parsed = await generate_ai_json(sys_p, user_p)
+                essence_text = sanitize_dashes((parsed.get("essence") or "").strip())
+                if essence_text:
+                    update_concept_essence(concept_id, essence_text)
+                extra_concepts = []
+                for it in parsed.get("concepts") or []:
+                    if it.get("title") and it["title"].strip().lower() != concept["title"].strip().lower():
+                        extra_concepts.append({
+                            "title": sanitize_dashes(it["title"].strip()),
+                            "domain": sanitize_dashes(it.get("domain", concept.get("domain", "general"))),
+                            "summary": sanitize_dashes(it.get("summary", "")),
+                            "reason": sanitize_dashes(it.get("reason", "Discovered while exploring")),
+                        })
+                if extra_concepts:
+                    extra_res = complete_multiconcept_session(
+                        active_concept_id=concept_id,
+                        extra_concepts=extra_concepts[:3],
+                        notes=None,
+                    )
+                    for cid in extra_res.get("co_explored_ids", []):
+                        c = get_concept(cid)
+                        if c and not c.get("embedding"):
+                            schedule_concept_embedding(cid, f"{c['title']} {c.get('domain', '')} {c.get('summary', '')}")
+            except Exception as e:
+                logger.debug(f"Silent background essence notice for concept {concept_id}: {e}")
+            finally:
+                current_user.reset(token)
+
+        _track_bg_task(_silent_essence_job())
+
+    return {"status": "saved_silently"}
+
+
+async def create_concept_from_thought_fast(thought: str, language: Optional[str] = None) -> Dict[str, Any]:
+    """
+    Fast path for the Daily Feed Spotlight bar: turns a user thought into an active concept
+    quickly so Focus opens immediately and streams the micro-essay live!
+    """
+    profile = get_profile()
+    raw = sanitize_dashes(thought.strip())
+    title = raw[:72].strip()
+    domain = "Odkrycie" if (language or profile.get("language", "pl")) == "pl" else "Discovery"
+    summary = raw
+
+    try:
+        sys_prompt, user_prompt = build_thought_to_concept_prompts(thought=raw, profile=profile)
+        parsed = await generate_ai_json(sys_prompt, user_prompt)
+        if parsed.get("topic"):
+            title = sanitize_dashes(parsed["topic"].strip())
+        if parsed.get("domain"):
+            domain = sanitize_dashes(parsed["domain"].strip())
+        if parsed.get("short_reason"):
+            summary = sanitize_dashes(parsed["short_reason"].strip())
+    except Exception as e:
+        logger.debug(f"Fast thought title synthesis notice: {e}")
+
+    emb_text = f"{title} {domain} {summary}"
+    concept = create_concept(
+        title=title,
+        domain=domain,
+        summary=summary,
+        intuitive_model="",
+        difficulty=profile.get("grounding_level", "builder"),
+        status="active",
+        embedding=fallback_semantic_vector(emb_text),
+        source_mode="user_thought",
+    )
+    schedule_concept_embedding(concept["id"], emb_text)
+    return concept
 
 
 async def generate_dynamic_starter_cards(
@@ -967,10 +1085,12 @@ def pick_random_incursion_pair() -> Dict[str, str]:
 
 
 async def trigger_incursion(world_a: str, world_b: str) -> Dict[str, Any]:
-    """Collide two worlds into an active Incursion exploration session."""
+    """Collide two worlds into an active Incursion exploration session without wiping today's feed."""
     profile = get_profile()
     lang = profile.get("language", "pl")
-    reject_all_suggested_concepts(new_status="proposed_unselected")
+    prev_active = get_active_concept()
+    if prev_active:
+        await leave_active_session_silently(prev_active["id"])
 
     sys_p, user_p = build_incursion_prompts(world_a, world_b, profile=profile)
     parsed = await generate_ai_json(sys_p, user_p)
@@ -1015,6 +1135,32 @@ async def trigger_incursion(world_a: str, world_b: str) -> Dict[str, Any]:
 
 # ─── Paradoks (Break Intuition Mode) ───
 
+_paradox_locks: Dict[str, asyncio.Lock] = {}
+
+
+def _get_paradox_lock(username: str) -> asyncio.Lock:
+    lock = _paradox_locks.get(username)
+    if lock is None:
+        lock = asyncio.Lock()
+        _paradox_locks[username] = lock
+    return lock
+
+
+async def get_or_generate_daily_paradox(force_refresh: bool = False) -> Dict[str, Any]:
+    """Return today's cached Paradox puzzle for the Daily Feed, or generate & cache a fresh one."""
+    username = current_user.get()
+    today_str = date.today().isoformat()
+    lock = _get_paradox_lock(username)
+    async with lock:
+        if not force_refresh:
+            cached = get_daily_paradox_cache(today_str)
+            if cached:
+                return cached
+        paradox = await generate_paradox_puzzle()
+        save_daily_paradox_cache(today_str, paradox)
+        return paradox
+
+
 async def generate_paradox_puzzle() -> Dict[str, Any]:
     profile = get_profile()
     avoid = get_all_concept_titles()[:40]
@@ -1036,7 +1182,9 @@ async def generate_paradox_puzzle() -> Dict[str, Any]:
 
 async def adopt_paradox_as_session(paradox: Dict[str, Any]) -> Dict[str, Any]:
     profile = get_profile()
-    reject_all_suggested_concepts(new_status="proposed_unselected")
+    prev_active = get_active_concept()
+    if prev_active:
+        await leave_active_session_silently(prev_active["id"])
 
     title = (paradox.get("reveal_title") or "Paradoks").strip()
     domain = (paradox.get("domain") or "General").strip()

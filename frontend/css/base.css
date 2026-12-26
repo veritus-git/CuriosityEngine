@@ -621,25 +621,25 @@ body[data-app-ready="true"] #app {
     align-items: center;
 }
 
-/* --- Main Zen Dashboard (Asymmetric Split SaaS Design) --- */
+/* --- Main Zen Dashboard (Editorial Daily Feed & Focus Reader) --- */
 .view--dashboard {
     width: 100%;
     flex: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
 }
 
 .dashboard-container {
     width: 100%;
     max-width: 100%;
-    margin: auto 0;
+    margin: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    padding: 0.25rem 0 1rem 0;
+    justify-content: flex-start;
+    padding: 1rem 0 2rem 0;
 }
 
 .dashboard-stage {

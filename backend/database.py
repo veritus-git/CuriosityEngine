@@ -98,6 +98,10 @@ def init_db_schema(conn: sqlite3.Connection):
         cursor.execute("ALTER TABLE user_cognitive_profile ADD COLUMN form_of_address TEXT DEFAULT 'neutral'")
     if "daily_generated_date" not in columns:
         cursor.execute("ALTER TABLE user_cognitive_profile ADD COLUMN daily_generated_date TEXT DEFAULT ''")
+    if "daily_paradox_json" not in columns:
+        cursor.execute("ALTER TABLE user_cognitive_profile ADD COLUMN daily_paradox_json TEXT DEFAULT ''")
+    if "daily_paradox_date" not in columns:
+        cursor.execute("ALTER TABLE user_cognitive_profile ADD COLUMN daily_paradox_date TEXT DEFAULT ''")
 
     cursor.execute("PRAGMA table_info(concepts)")
     concept_cols = [row[1] for row in cursor.fetchall()]
@@ -107,6 +111,10 @@ def init_db_schema(conn: sqlite3.Connection):
         cursor.execute("ALTER TABLE concepts ADD COLUMN follow_up_chips TEXT DEFAULT '[]'")
     if "paradox_json" not in concept_cols:
         cursor.execute("ALTER TABLE concepts ADD COLUMN paradox_json TEXT DEFAULT ''")
+    if "feedback" not in concept_cols:
+        cursor.execute("ALTER TABLE concepts ADD COLUMN feedback INTEGER DEFAULT 0")
+    if "bookmarked" not in concept_cols:
+        cursor.execute("ALTER TABLE concepts ADD COLUMN bookmarked INTEGER DEFAULT 0")
 
     # Auto-migration from legacy tables if present
     _migrate_legacy_data(conn)
@@ -336,6 +344,68 @@ def update_concept_paradox(concept_id: int, paradox: Dict[str, Any]):
     conn.close()
 
 
+def update_concept_feedback(
+    concept_id: int,
+    feedback: Optional[int] = None,
+    bookmarked: Optional[bool] = None,
+) -> Optional[Dict[str, Any]]:
+    conn = get_connection()
+    if feedback is not None:
+        val = max(-1, min(1, int(feedback)))
+        conn.execute("UPDATE concepts SET feedback = ? WHERE id = ?", (val, concept_id))
+        if val == -1:
+            conn.execute(
+                "UPDATE concepts SET status = 'skipped' WHERE id = ? AND status = 'suggested'",
+                (concept_id,),
+            )
+    if bookmarked is not None:
+        conn.execute("UPDATE concepts SET bookmarked = ? WHERE id = ?", (1 if bookmarked else 0, concept_id))
+    conn.commit()
+    row = conn.execute("SELECT * FROM concepts WHERE id = ?", (concept_id,)).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def get_liked_concepts(limit: int = 12) -> List[Dict[str, Any]]:
+    """Return concepts explicitly upvoted or bookmarked by the user."""
+    conn = get_connection()
+    rows = conn.execute(
+        """SELECT id, title, domain, summary, essence, feedback, bookmarked
+           FROM concepts
+           WHERE feedback = 1 OR bookmarked = 1
+           ORDER BY id DESC LIMIT ?""",
+        (limit,),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def get_daily_paradox_cache(today_str: str) -> Optional[Dict[str, Any]]:
+    conn = get_connection()
+    row = conn.execute(
+        "SELECT daily_paradox_json, daily_paradox_date FROM user_cognitive_profile WHERE id = 1"
+    ).fetchone()
+    conn.close()
+    if row and row["daily_paradox_date"] == today_str and row["daily_paradox_json"]:
+        try:
+            data = json.loads(row["daily_paradox_json"])
+            if isinstance(data, dict) and data.get("question"):
+                return data
+        except Exception:
+            pass
+    return None
+
+
+def save_daily_paradox_cache(today_str: str, paradox: Dict[str, Any]):
+    conn = get_connection()
+    conn.execute(
+        "UPDATE user_cognitive_profile SET daily_paradox_json = ?, daily_paradox_date = ?, updated_at = datetime('now') WHERE id = 1",
+        (json.dumps(paradox, ensure_ascii=False), today_str),
+    )
+    conn.commit()
+    conn.close()
+
+
 # ─── Session Messages (Built-in Rabbit-Hole Exploration Thread) ───
 
 def add_session_message(
@@ -482,12 +552,12 @@ def get_recent_user_questions(limit: int = 12) -> List[Dict[str, Any]]:
 
 
 def get_skipped_or_abandoned_concepts(limit: int = 15) -> List[Dict[str, Any]]:
-    """Return concepts explicitly skipped or abandoned so the engine learns what fails to engage the user."""
+    """Return concepts explicitly disliked, skipped, or abandoned so the engine learns what fails to engage the user."""
     conn = get_connection()
     rows = conn.execute(
-        """SELECT id, title, domain, source_mode, status
+        """SELECT id, title, domain, source_mode, status, feedback
            FROM concepts
-           WHERE status IN ('skipped', 'abandoned')
+           WHERE feedback = -1 OR status IN ('skipped', 'abandoned')
            ORDER BY id DESC LIMIT ?""",
         (limit,)
     ).fetchall()

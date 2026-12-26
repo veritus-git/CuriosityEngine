@@ -6,8 +6,8 @@
     },
     "nav": {
         "brand": "CuriosityEngine",
-        "compass": "Kompas",
-        "constellation": "Konstelacja",
+        "compass": "Dziś",
+        "constellation": "Mapa",
         "sparks": "Schowek ({n})",
         "history": "Historia",
         "settings": "Ustawienia",
@@ -219,10 +219,13 @@
         "back_btn": "← Wróć do Kompasu"
     },
     "history": {
-        "title": "Archiwum Poznanych Pojęć",
+        "title": "Historia Odkryć",
         "back_btn": "← Wróć",
         "empty": "Brak historii. Twoja podróż zaczyna się od pierwszego tematu.",
-        "open_thread": "Otwórz rozmowę"
+        "empty_saved": "Nie masz jeszcze zapisanych tematów. Stuknij gwiazdkę w dowolnym wątku, aby go przypiąć.",
+        "open_thread": "Otwórz rozmowę",
+        "filter_all": "Wszystkie",
+        "filter_saved": "Zapisane"
     },
     "settings": {
         "title": "Ustawienia",
@@ -297,5 +300,26 @@
     "daily": {
         "badge": "Dzienna Dawka",
         "pregenerated_hint": "Gotowe na dziś"
+    },
+    "feed": {
+        "eyebrow": "Na dziś",
+        "title": "Co Cię dziś ciekawi?",
+        "spotlight_placeholder": "O czym ostatnio myślisz? Zapytaj o cokolwiek...",
+        "refresh_btn": "Nowe tematy",
+        "tag_adjacent": "Nawiązuje do Ciebie",
+        "tag_deep_dive": "Pod maską",
+        "tag_cross_domain": "Z innej beczki",
+        "tag_mental_fog": "Czysta ciekawość",
+        "save_btn": "Zapisz",
+        "saved_btn": "Zapisane",
+        "like_btn": "Więcej takich",
+        "dislike_btn": "Nie moje klimaty",
+        "liked_toast": "Zapamiętane - będzie więcej w tym klimacie!",
+        "disliked_toast": "Jasne, skręcamy w inną stronę.",
+        "saved_toast": "Przypięto do Zapisanych",
+        "unsaved_toast": "Usunięto z Zapisanych",
+        "back_btn": "← Wróć do tematów",
+        "dismiss_card_title": "Nie moje klimaty",
+        "spark_card_title": "Wrzuć do Schowka"
     }
 }
