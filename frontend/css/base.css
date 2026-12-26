@@ -41,8 +41,8 @@
     --error: #ef4444;
     --error-dim: rgba(239, 68, 68, 0.15);
 
-    --font-mono: 'IBM Plex Mono', 'JetBrains Mono', monospace;
-    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", 'Inter', sans-serif;
 
     --fs-xs: 0.75rem;
     --fs-sm: 0.8125rem;
@@ -196,6 +196,7 @@ body[data-vector-theme="paradox"] {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
+    -webkit-tap-highlight-color: transparent;
 }
 
 [hidden] {
@@ -205,6 +206,7 @@ body[data-vector-theme="paradox"] {
 html {
     font-size: 16px;
     -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: none;
 }
 
 body {
@@ -213,8 +215,35 @@ body {
     color: var(--text-primary);
     min-height: 100dvh;
     overflow-x: hidden;
+    overscroll-behavior-y: none;
     line-height: 1.5;
     transition: background-color 0.8s ease;
+}
+
+/* Native App UI Ergonomics: prevent accidental text selection & double-tap zoom on UI controls */
+button,
+a,
+nav,
+header,
+.topbar,
+.mobile-bottom-nav,
+.vector-pill,
+.rh-chip,
+.special-mode-pill,
+.spark-card,
+.chip-row,
+.level-card-v {
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+button,
+a,
+input,
+select,
+textarea,
+[role="button"] {
+    touch-action: manipulation;
 }
 
 /* Ambient Background Orbs */
@@ -276,6 +305,7 @@ body {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    overscroll-behavior-y: none;
     opacity: 0;
     transition: opacity 0.3s ease-in-out;
 }

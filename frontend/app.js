@@ -2135,6 +2135,11 @@
         bindGlobalEvents();
         initDevLiveReload();
 
+        // Register Service Worker for fast native PWA startup & static asset caching
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js').catch(() => {});
+        }
+
         const token = localStorage.getItem('curiosity_token');
         const savedLang = localStorage.getItem('curiosity_lang') || 'pl';
 

@@ -120,6 +120,7 @@
         max-width: 100% !important;
         margin: 0 !important;
         padding: 0.75rem 1rem calc(92px + env(safe-area-inset-bottom)) 1rem !important;
+        overscroll-behavior-y: none;
         -webkit-overflow-scrolling: touch;
     }
 
@@ -133,14 +134,14 @@
         background-color: var(--bg-deep);
     }
 
-    /* Compact Native Topbar (solid-tinted surface avoids blur repaint jank) */
+    /* Compact Native iOS Translucent Topbar (60fps safe without animated orbs) */
     .topbar {
         padding: calc(0.6rem + env(safe-area-inset-top)) 1rem 0.6rem 1rem !important;
         min-height: 54px;
         gap: 0.5rem;
-        backdrop-filter: none !important;
-        -webkit-backdrop-filter: none !important;
-        background: rgba(10, 10, 18, 0.96) !important;
+        backdrop-filter: saturate(180%) blur(20px) !important;
+        -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+        background: rgba(10, 10, 18, 0.78) !important;
     }
 
     .topbar__left {
@@ -211,7 +212,7 @@
         font-size: 0.92rem;
     }
 
-    /* --- Native Bottom Tab Bar (Snug, compact, hidden during Focus session) --- */
+    /* --- Native Bottom Tab Bar (iOS frosted glass, hidden during Focus session) --- */
     .mobile-bottom-nav {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
@@ -220,9 +221,15 @@
         right: 0;
         bottom: 0;
         z-index: 60;
-        background: rgba(10, 10, 18, 0.97);
+        background: rgba(10, 10, 18, 0.78);
+        backdrop-filter: saturate(180%) blur(20px);
+        -webkit-backdrop-filter: saturate(180%) blur(20px);
         border-top: 1px solid rgba(255, 255, 255, 0.08);
         padding: 0.3rem 0.5rem max(0.35rem, env(safe-area-inset-bottom)) 0.5rem;
+    }
+
+    .mobile-bottom-nav[hidden] {
+        display: none !important;
     }
 
     body[data-focus-active] .mobile-bottom-nav {

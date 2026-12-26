@@ -10,7 +10,7 @@
 /* Sticky Hero Box — FIXED docked height */
 .focus-sticky-hero {
     position: absolute;
-    top: calc(45vh - (45vh - 55px) * var(--hero-progress, 0));
+    top: calc(45dvh - (45dvh - 55px) * var(--hero-progress, 0));
     left: 0;
     width: 100%;
     display: flex;
@@ -153,9 +153,9 @@ body[data-focus-active] .main {
     position: relative;
     z-index: 2;
     padding-top: 2rem;
-    margin-top: 100vh;
-    padding-bottom: 25vh;
-    transform: translateY(calc(-30vh * var(--hero-progress, 0)));
+    margin-top: 100dvh;
+    padding-bottom: 25dvh;
+    transform: translateY(calc(-30dvh * var(--hero-progress, 0)));
 }
 
 /* Borderless Fluid Markdown Document */
