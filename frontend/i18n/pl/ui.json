@@ -323,6 +323,8 @@
         "back_btn": "← Wróć do tematów",
         "dismiss_card_title": "Nie moje klimaty",
         "spark_card_title": "Wrzuć do Schowka",
-        "vector_loading": "Analizuję Twój profil wektorowy i dobieram najlepsze tematy..."
+        "vector_loading": "Analizuję Twój profil wektorowy i dobieram najlepsze tematy...",
+        "branch_return_prefix": "Wróć do:",
+        "drawing_diagram": "Rysuję schemat..."
     }
 }

@@ -529,6 +529,149 @@
     margin-right: 0.35rem;
 }
 
+/* --- Inline Clickable Purple Concept Links ([[Concept]]) --- */
+.inline-concept-link {
+    display: inline;
+    appearance: none;
+    background: transparent;
+    border: none;
+    padding: 0 1px;
+    margin: 0;
+    font: inherit;
+    font-weight: 500;
+    color: #c084fc;
+    text-decoration: underline;
+    text-decoration-color: rgba(192, 132, 252, 0.55);
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1.5px;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: color 0.15s ease, background 0.15s ease, text-decoration-color 0.15s ease;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.inline-concept-link:hover,
+.inline-concept-link:active {
+    color: #e9d5ff;
+    background: rgba(192, 132, 252, 0.16);
+    text-decoration-color: #e9d5ff;
+}
+
+/* --- Branch Return Breadcrumb Pill --- */
+.focus-branch-return {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 0.4rem;
+    max-width: 100%;
+    margin: 0 0 0.55rem 0;
+    padding: 0.42rem 0.85rem;
+    border-radius: 999px;
+    background: rgba(192, 132, 252, 0.1);
+    border: 1px solid rgba(192, 132, 252, 0.28);
+    color: #d8b4fe;
+    font-family: var(--font-sans);
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.focus-branch-return[hidden] {
+    display: none !important;
+}
+
+.focus-branch-return:hover {
+    background: rgba(192, 132, 252, 0.18);
+    border-color: rgba(192, 132, 252, 0.48);
+    color: #ffffff;
+}
+
+.focus-branch-return__prefix {
+    color: rgba(216, 180, 254, 0.72);
+    flex-shrink: 0;
+}
+
+.focus-branch-return__title {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* --- Editorial Visual Artifacts (Sanitized SVG Cards & KaTeX Formulas) --- */
+.editorial-svg-card {
+    margin: 0.6rem 0;
+    padding: 1rem 0.9rem;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    animation: fadeIn 0.28s var(--ease-out);
+}
+
+.editorial-svg-card svg {
+    width: 100%;
+    max-width: 440px;
+    height: auto;
+    display: block;
+}
+
+.editorial-svg-loading {
+    margin: 0.6rem 0;
+    padding: 0.9rem 1rem;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px dashed rgba(255, 255, 255, 0.1);
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--text-tertiary);
+    font-size: 0.84rem;
+}
+
+.article-code-block {
+    margin: 0.5rem 0;
+    padding: 0.9rem 1rem;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: #e2e1ec;
+}
+
+.math-display-block {
+    margin: 0.65rem 0;
+    padding: 0.85rem 1rem;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 14px;
+    overflow-x: auto;
+    text-align: center;
+    color: #f1f0f7;
+}
+
+.katex {
+    font-size: 1.04em !important;
+    color: #f1f0f7;
+}
+
+.math-fallback {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    color: #c4b5fd;
+    background: rgba(192, 132, 252, 0.1);
+    padding: 0.1rem 0.35rem;
+    border-radius: 5px;
+}
+
 /* --- Editorial Article Header (Clean magazine typography, zero wasted cover void) --- */
 .focus-editorial-header {
     display: none;
@@ -847,7 +990,8 @@
 
 .rh-chips-row {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: stretch;
     gap: 0.55rem;
     width: 100%;
     animation: fadeIn 0.3s var(--ease-out);
@@ -858,18 +1002,19 @@
 }
 
 .rh-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.62rem 1rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    width: 100%;
+    padding: 0.78rem 1rem;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.09);
-    border-radius: 999px;
+    border-radius: 14px;
     color: #e4e4ef;
     font-family: var(--font-sans);
-    font-size: 0.86rem;
+    font-size: 0.88rem;
     font-weight: 500;
-    line-height: 1.3;
+    line-height: 1.44;
     text-align: left;
     cursor: pointer;
     transition: border-color 0.18s ease, background 0.18s ease, transform 0.15s ease;
@@ -878,8 +1023,10 @@
 .rh-chip::before {
     content: "→";
     color: var(--vector-accent-light);
-    font-size: 0.82rem;
-    opacity: 0.8;
+    font-size: 0.86rem;
+    line-height: 1.44;
+    opacity: 0.85;
+    flex-shrink: 0;
 }
 
 .rh-chip:hover {

@@ -952,8 +952,8 @@ def _extract_chips_from_reply(full_text: str) -> Tuple[str, List[str]]:
         if isinstance(parsed, list):
             chips = [str(c).strip() for c in parsed if str(c).strip()][:4]
     except Exception:
-        # Fallback: extract quoted strings
-        found = re.findall(r'"([^"]{3,80})"', raw_json)
+        # Fallback: extract quoted strings (supports richer 8-15 word follow-up questions)
+        found = re.findall(r'"([^"]{4,160})"', raw_json)
         chips = found[:4]
     return clean_body, chips
 
@@ -1050,15 +1050,15 @@ async def stream_concept_intro(concept_id: int) -> AsyncIterator[str]:
         if not chips:
             chips = (
                 [
-                    "Pokaż prostszy przykład",
-                    "Co by było, gdyby to złamać?",
-                    "Gdzie to widać na co dzień?",
+                    "Jak dokładnie mogę zastosować ten mechanizm w codziennym myśleniu lub decyzjach?",
+                    "Jaki jest najciekawszy wyjątek, w którym ta zasada przestaje działać?",
+                    "Pokaż krok po kroku prosty przykład z życia, który najlepiej to utrwala",
                 ]
                 if lang == "pl" else
                 [
-                    "Give a simpler example",
-                    "What if this rule broke?",
-                    "Where is this in daily life?",
+                    "How can I actually apply this mental model in everyday thinking or decisions?",
+                    "What is the most surprising edge case where this principle breaks down?",
+                    "Walk me through one vivid real-world example that makes this unforgettable",
                 ]
             )
 

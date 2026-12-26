@@ -21,13 +21,14 @@ from pydantic import BaseModel, Field
 from typing import Optional, List, Dict
 
 from .database import (
-    init_db, get_active_concept, get_suggested_concept, get_concept,
+    init_db, get_active_concept, get_suggested_concept, get_concept, get_concept_by_title,
     create_concept, update_concept_status, get_mastered_concepts, get_sparks,
     create_spark, update_spark_status, get_graph_data, get_profile,
     update_profile, get_latest_batch_proposals, archive_unselected_batch_proposals,
-    get_session_messages, update_concept_feedback, clear_queued_proposals
+    get_session_messages, update_concept_feedback, clear_queued_proposals,
+    create_bridge, bridge_exists
 )
-from .ai import get_ai_status, AIError, fallback_semantic_vector, sanitize_obj_dashes
+from .ai import get_ai_status, AIError, fallback_semantic_vector, sanitize_obj_dashes, sanitize_dashes
 from .auth import register_user, login_user, get_current_user_token, get_user_count
 from .engine import (
     generate_concept_suggestion, generate_batch_concept_suggestions,
@@ -35,6 +36,7 @@ from .engine import (
     complete_session_with_coexplored, leave_active_session_silently, get_learning_prompt,
     generate_dynamic_starter_cards, select_starter_topic,
     create_concept_from_user_thought, create_concept_from_thought_fast, schedule_spark_embedding,
+    schedule_concept_embedding,
     stream_concept_intro, activate_starter_fast,
     stream_rabbit_hole_turn, find_related_concepts_for_concept,
     pick_random_incursion_pair, trigger_incursion,
@@ -128,6 +130,11 @@ class ParadoxAdoptRequest(BaseModel):
 class ConceptFeedbackRequest(BaseModel):
     feedback: Optional[int] = None
     bookmarked: Optional[bool] = None
+
+class BranchTopicRequest(BaseModel):
+    title: str
+    parent_concept_id: Optional[int] = None
+    context_snippet: Optional[str] = ""
 
 
 # ─── Auth Routes ───
@@ -727,6 +734,79 @@ async def regenerate_cold_start_route(req: RegenerateColdStartRequest, username:
     )
     update_profile(starter_cards=cards)
     return {"cards": cards}
+
+
+@app.post("/api/topics/branch")
+async def branch_into_inline_concept(
+    req: BranchTopicRequest,
+    username: str = Depends(get_current_user_token),
+):
+    """
+    Open a clickable inline [[Concept]] into its own Focus Rabbit-Hole thread.
+    Reuses an existing concept if already explored, or creates a fresh one bridged to the parent topic.
+    """
+    title = sanitize_dashes((req.title or "").strip())
+    if not title:
+        raise HTTPException(status_code=400, detail="Concept title is required.")
+
+    prev_active = get_active_concept()
+    if prev_active and prev_active["title"].strip().lower() != title.lower():
+        await leave_active_session_silently(prev_active["id"])
+
+    existing = get_concept_by_title(title)
+    profile = get_profile()
+    lang = profile.get("language", "pl")
+
+    if existing:
+        concept_id = existing["id"]
+        update_concept_status(concept_id, "active")
+        updated = get_concept(concept_id)
+    else:
+        parent = get_concept(req.parent_concept_id) if req.parent_concept_id else None
+        domain = (parent.get("domain") if parent else None) or ("Odkrycie" if lang == "pl" else "Discovery")
+        summary = sanitize_dashes((req.context_snippet or "").strip())
+        if not summary:
+            summary = (
+                f"Wątek wyłoniony podczas rozmowy o: {parent['title']}."
+                if (parent and lang == "pl") else
+                (f"Thread branched from: {parent['title']}." if parent else "")
+            )
+        emb_text = f"{title} {domain} {summary}"
+        created = create_concept(
+            title=title,
+            domain=domain,
+            summary=summary,
+            intuitive_model="",
+            difficulty=profile.get("grounding_level", "builder"),
+            status="active",
+            embedding=fallback_semantic_vector(emb_text),
+            source_mode="branch",
+        )
+        concept_id = created["id"]
+        schedule_concept_embedding(concept_id, emb_text)
+        updated = created
+
+    if req.parent_concept_id and req.parent_concept_id != concept_id:
+        if not bridge_exists(req.parent_concept_id, concept_id):
+            create_bridge(
+                source_id=req.parent_concept_id,
+                target_id=concept_id,
+                bridge_type="branch",
+                logical_reason=f"Branched directly from inline concept link: {title}",
+            )
+
+    msgs = get_session_messages(concept_id, limit=80)
+    chips = (msgs[-1].get("chips") if msgs and msgs[-1].get("chips") else _parse_concept_chips(updated))
+    needs_intro = len((updated.get("intuitive_model") or "").strip()) < 360
+    return sanitize_obj_dashes({
+        "concept": updated,
+        "messages": msgs,
+        "chips": chips,
+        "needs_intro": needs_intro,
+        "related_concepts": find_related_concepts_for_concept(updated, top_k=3),
+        "prompt": get_learning_prompt(concept_id),
+        "state": "CONCEPT_ACTIVE",
+    })
 
 
 @app.post("/api/topics/from-thought-fast")

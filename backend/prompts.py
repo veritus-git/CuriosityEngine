@@ -723,9 +723,9 @@ def build_intro_stream_messages(
     if related_concepts:
         rel_str = ", ".join(r["title"] for r in related_concepts[:3])
         ctx_parts.append(
-            f"Znane pojęcia z grafu (możesz subtelnie nawiązać): {rel_str}"
+            f"Pojęcia już obecne w wiedzy użytkownika (używaj ich naturalnie w zdaniu jeśli pasują, BEZ pisania 'pewnie już poznałeś' ani 'jak już wiesz'): {rel_str}"
             if lang == "pl" else
-            f"Known concepts in graph (optional subtle nod): {rel_str}"
+            f"Concepts already in the user's knowledge graph (use naturally if relevant, NEVER say 'as you already learned'): {rel_str}"
         )
 
     user_tpl = _get(prompts, "intro_stream", "user", default="")
@@ -777,9 +777,9 @@ def build_rabbit_hole_chat_messages(
             for r in related_concepts[:3]
         ]
         rel_header = (
-            "POWIĄZANE POJĘCIA Z KONSTELACJI UŻYTKOWNIKA (RAG - nawiązuj do nich naturalnie, gdy pasują):"
+            "POJĘCIA Z KONSTELACJI UŻYTKOWNIKA (wplataj naturalnie w zdania jeśli pasują - ZAKAZ pisania 'pewnie już znasz' ani 'pamiętasz jak rozmawialiśmy'):"
             if lang == "pl" else
-            "RELATED CONCEPTS FROM USER'S CONSTELLATION (RAG - reference naturally when illuminating):"
+            "CONCEPTS ALREADY IN USER'S CONSTELLATION (weave naturally when illuminating - NEVER say 'as you already know'):"
         )
         ctx_blocks.append(rel_header + "\n" + "\n".join(rel_lines))
 

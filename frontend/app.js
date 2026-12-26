@@ -262,7 +262,8 @@
         dailyParadox: null,
         isLoadingParadox: false,
         historyItems: [],
-        historyFilter: 'all'
+        historyFilter: 'all',
+        focusStack: []
     };
 
     let _batchInFlightPromise = null;
@@ -314,15 +315,126 @@
         return sanitizeDashes(val);
     }
 
-    // ─── Lightweight Safe Markdown Renderer ───
+    // ─── Safe Editorial SVG Sanitizer & KaTeX Renderer ───
+    const SAFE_SVG_TAGS = new Set([
+        'svg', 'g', 'path', 'line', 'polyline', 'polygon', 'rect', 'circle',
+        'ellipse', 'text', 'tspan', 'defs', 'marker', 'lineargradient',
+        'radialgradient', 'stop', 'title'
+    ]);
+    const SAFE_SVG_ATTRS = new Set([
+        'viewbox', 'width', 'height', 'fill', 'stroke', 'stroke-width',
+        'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity',
+        'fill-opacity', 'stroke-opacity', 'd', 'x', 'y', 'x1', 'y1', 'x2', 'y2',
+        'cx', 'cy', 'r', 'rx', 'ry', 'points', 'transform', 'font-size',
+        'font-weight', 'font-family', 'text-anchor', 'dominant-baseline',
+        'dx', 'dy', 'id', 'offset', 'stop-color', 'stop-opacity',
+        'markerwidth', 'markerheight', 'refx', 'refy', 'orient', 'marker-end',
+        'marker-start', 'xmlns'
+    ]);
+
+    function sanitizeSvgMarkup(rawSvg) {
+        try {
+            const match = rawSvg.match(/<svg[\s\S]*<\/svg>/i);
+            if (!match) return '';
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(match[0], 'image/svg+xml');
+            if (doc.querySelector('parsererror')) return '';
+            const root = doc.documentElement;
+            if (!root || root.tagName.toLowerCase() !== 'svg') return '';
+
+            function cleanNode(node) {
+                const children = Array.from(node.children || []);
+                for (const child of children) {
+                    const tag = child.tagName.toLowerCase();
+                    if (!SAFE_SVG_TAGS.has(tag)) {
+                        child.remove();
+                        continue;
+                    }
+                    for (const attr of Array.from(child.attributes)) {
+                        const name = attr.name.toLowerCase();
+                        const val = (attr.value || '').trim();
+                        if (name.startsWith('on') || !SAFE_SVG_ATTRS.has(name) || /javascript:|data:|expression\(/i.test(val)) {
+                            child.removeAttribute(attr.name);
+                        }
+                    }
+                    cleanNode(child);
+                }
+            }
+
+            for (const attr of Array.from(root.attributes)) {
+                const name = attr.name.toLowerCase();
+                if (name.startsWith('on') || !SAFE_SVG_ATTRS.has(name)) {
+                    root.removeAttribute(attr.name);
+                }
+            }
+            if (!root.getAttribute('viewBox')) {
+                root.setAttribute('viewBox', '0 0 360 180');
+            }
+            root.setAttribute('width', '100%');
+            root.removeAttribute('height');
+            root.setAttribute('role', 'img');
+            cleanNode(root);
+            return `<figure class="editorial-svg-card">${new XMLSerializer().serializeToString(root)}</figure>`;
+        } catch (_) {
+            return '';
+        }
+    }
+
+    function renderMathFormula(tex, displayMode = false) {
+        const cleanTex = sanitizeDashes((tex || '').trim());
+        if (!cleanTex) return '';
+        try {
+            if (window.katex && typeof window.katex.renderToString === 'function') {
+                const rendered = window.katex.renderToString(cleanTex, {
+                    displayMode,
+                    throwOnError: false,
+                    strict: false,
+                });
+                return displayMode ? `<div class="math-display-block">${rendered}</div>` : rendered;
+            }
+        } catch (_) {}
+        const safe = cleanTex.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return displayMode
+            ? `<div class="math-display-block"><code class="math-fallback">${safe}</code></div>`
+            : `<code class="math-fallback">${safe}</code>`;
+    }
+
+    // ─── Lightweight Safe Markdown Renderer (Supports [[Links]], KaTeX Math & Sanitized SVG Artifacts) ───
     function renderMarkdown(md) {
         if (!md || typeof md !== 'string') return '';
 
-        // Replace any em-dash or en-dash with standard hyphen
-        let text = sanitizeDashes(md).trim();
+        let raw = sanitizeDashes(md).trim();
+        const blockTokens = [];
 
-        // Escape raw HTML entities for safety
-        text = text
+        function putBlock(html) {
+            const idx = blockTokens.length;
+            blockTokens.push(html);
+            return `\n\n@@BLOCK_${idx}@@\n\n`;
+        }
+
+        // 1. Extract completed fenced ```svg and ```code blocks BEFORE HTML escaping
+        raw = raw.replace(/```svg\s*\r?\n([\s\S]*?)```/gi, (_, svgBody) => {
+            const html = sanitizeSvgMarkup(svgBody);
+            return html ? putBlock(html) : '';
+        });
+
+        // Hide incomplete streaming ```svg block behind a sleek loading pill (zero raw XML flicker!)
+        raw = raw.replace(/```svg[\s\S]*$/i, () => {
+            return putBlock(`<div class="editorial-svg-loading"><span class="rh-dots" aria-hidden="true"><span></span><span></span><span></span></span><span>${escapeHtml(t('feed.drawing_diagram'))}</span></div>`);
+        });
+
+        raw = raw.replace(/```[a-zA-Z0-9_-]*\s*\r?\n([\s\S]*?)```/g, (_, codeBody) => {
+            const safeCode = codeBody.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').trimEnd();
+            return putBlock(`<pre class="article-code-block"><code>${safeCode}</code></pre>`);
+        });
+
+        // 2. Extract display math blocks $$...$$
+        raw = raw.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => {
+            return putBlock(renderMathFormula(tex, true));
+        });
+
+        // Escape raw HTML entities for remaining prose
+        let text = raw
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;');
@@ -364,6 +476,15 @@
                 continue;
             }
 
+            const tokMatch = trimmed.match(/^@@BLOCK_(\d+)@@$/);
+            if (tokMatch) {
+                flushP();
+                flushList();
+                const html = blockTokens[Number(tokMatch[1])];
+                if (html) out.push(html);
+                continue;
+            }
+
             // Headings (###, ##, #)
             if (trimmed.startsWith('### ')) {
                 flushP();
@@ -384,7 +505,7 @@
                 continue;
             }
 
-            // Blockquotes
+            // Blockquotes (Memorable mental-model takeaway callout)
             if (trimmed.startsWith('&gt; ') || trimmed.startsWith('> ')) {
                 flushP();
                 flushList();
@@ -426,12 +547,43 @@
     }
 
     function inlineMarkdown(str) {
-        return str
+        const inlineTokens = [];
+        function putInline(html) {
+            const idx = inlineTokens.length;
+            inlineTokens.push(html);
+            return `@@INL_${idx}@@`;
+        }
+
+        let s = str;
+        // 1. Protect inline code `...`
+        s = s.replace(/`([^`]+)`/g, (_, code) => putInline(`<code>${code}</code>`));
+
+        // 2. Protect inline LaTeX math $...$ (avoid currency like $100)
+        s = s.replace(/\$([^\s$][^$\n]*?[^\s$]|[^\s$])\$/g, (full, tex) => {
+            if (/^\d+([.,]\d+)?$/.test(tex.trim())) return full;
+            const unescaped = tex.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+            return putInline(renderMathFormula(unescaped, false));
+        });
+
+        // 3. Clickable inline purple concept links [[Canonical Title]] or [[Canonical Title|Display]]
+        s = s.replace(/\[\[([^\]|]{2,90})(?:\|([^\]]{1,90}))?\]\]/g, (_, target, display) => {
+            const cleanTarget = target.trim();
+            const cleanDisplay = (display || target).trim();
+            const attrTarget = cleanTarget.replace(/"/g, '&quot;');
+            return putInline(
+                `<button type="button" class="inline-concept-link" data-concept-target="${attrTarget}">${cleanDisplay}</button>`
+            );
+        });
+
+        // 4. Bold & italic formatting
+        s = s
             .replace(/\*\*\*(.*?)\*\*\*/g, '<strong><em>$1</em></strong>')
             .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
             .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-            .replace(/_([^_]+)_/g, '<em>$1</em>')
-            .replace(/`([^`]+)`/g, '<code>$1</code>');
+            .replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
+
+        // 5. Restore protected inline tokens
+        return s.replace(/@@INL_(\d+)@@/g, (_, idx) => inlineTokens[Number(idx)] || '');
     }
 
     function applyTranslations() {
@@ -1240,8 +1392,58 @@
         });
     }
 
+    function syncBranchBreadcrumb() {
+        const btn = $('#btn-focus-branch-return');
+        const titleEl = $('#focus-branch-return-title');
+        if (!btn) return;
+        const stack = state.focusStack || [];
+        if (stack.length > 0) {
+            const parent = stack[stack.length - 1];
+            if (titleEl) titleEl.textContent = sanitizeDashes(parent.title || '');
+            btn.hidden = false;
+        } else {
+            btn.hidden = true;
+        }
+    }
+
+    async function openBranchedConcept(targetTitle, contextSnippet = '') {
+        const clean = sanitizeDashes((targetTitle || '').trim());
+        if (!clean || state.isStreaming) return;
+
+        // Push current topic onto focusStack so < returns right back to it!
+        if (state.concept && state.concept.id && state.concept.title.trim().toLowerCase() !== clean.toLowerCase()) {
+            state.focusStack = state.focusStack || [];
+            state.focusStack.push({ id: state.concept.id, title: state.concept.title });
+        }
+
+        const parentId = state.concept?.id || null;
+        try {
+            const res = await api('POST', '/api/topics/branch', {
+                title: clean,
+                parent_concept_id: parentId,
+                context_snippet: contextSnippet,
+            });
+            state.concept = res.concept;
+            state.prompt = res.prompt;
+            state.messages = res.messages || [];
+            state.chips = res.chips || [];
+            state.relatedConcepts = res.related_concepts || [];
+            setIntroLoadingUI(Boolean(res.needs_intro));
+            renderDashboard('focus');
+            showView('DASHBOARD');
+            if (res.needs_intro && state.concept?.id) {
+                streamActiveIntro(state.concept.id);
+            }
+        } catch (err) {
+            if (state.focusStack && state.focusStack.length > 0) state.focusStack.pop();
+            syncBranchBreadcrumb();
+            showToast(err.message || t('errors.server_down'));
+        }
+    }
+
     async function openFeedConcept(concept) {
         if (!concept || !concept.id) return;
+        state.focusStack = [];
         try {
             const res = await api('POST', `/api/topics/${concept.id}/activate`);
             state.concept = res.concept;
@@ -1259,7 +1461,7 @@
         }
     }
 
-    async function leaveActiveFocus() {
+    async function leaveActiveFocus(forceToFeed = false) {
         if (_introAbortController) {
             try { _introAbortController.abort(); } catch (_) {}
             _introAbortController = null;
@@ -1268,6 +1470,18 @@
         const leavingId = state.concept?.id;
         state.isStreaming = false;
         setRabbitHoleBusy(false);
+
+        // If branched from a parent topic (and not forced to feed), step cleanly back to parent chat!
+        if (!forceToFeed && state.focusStack && state.focusStack.length > 0) {
+            const parent = state.focusStack.pop();
+            if (leavingId) {
+                api('POST', `/api/topics/${leavingId}/leave`).catch(() => {});
+            }
+            await reopenHistoryConcept(parent.id, true);
+            return;
+        }
+
+        state.focusStack = [];
         state.concept = null;
         state.prompt = null;
         state.messages = [];
@@ -1440,6 +1654,7 @@
                 }
             }
 
+            syncBranchBreadcrumb();
             syncFocusFeedbackUI();
             renderRabbitHole();
 
@@ -2214,7 +2429,8 @@
         }
     }
 
-    async function reopenHistoryConcept(conceptId) {
+    async function reopenHistoryConcept(conceptId, preserveStack = false) {
+        if (!preserveStack) state.focusStack = [];
         setGlobalLoading(true, 'loading.connecting');
         try {
             const res = await api('POST', `/api/topics/${conceptId}/reopen`);
@@ -2893,7 +3109,7 @@
         });
         $('#btn-mobile-nav-dashboard')?.addEventListener('click', () => {
             if (state.concept && state.concept.status === 'active') {
-                leaveActiveFocus();
+                leaveActiveFocus(true);
             } else {
                 showView('DASHBOARD');
                 renderDashboard('discovery');
@@ -3038,13 +3254,24 @@
             }
         });
 
-        // Effortless Zero-Lock-In Back from Focus Reader + 1-Tap Bookmark & Taste Training
-        $('#btn-mobile-focus-abandon')?.addEventListener('click', () => leaveActiveFocus());
-        $('#btn-focus-back-desktop')?.addEventListener('click', () => leaveActiveFocus());
+        // Effortless Zero-Lock-In Back from Focus Reader + Branch Return + Inline [[Concept]] Clicks
+        $('#btn-mobile-focus-abandon')?.addEventListener('click', () => leaveActiveFocus(false));
+        $('#btn-focus-back-desktop')?.addEventListener('click', () => leaveActiveFocus(false));
+        $('#btn-focus-branch-return')?.addEventListener('click', () => leaveActiveFocus(false));
         $('#btn-mobile-focus-bookmark')?.addEventListener('click', () => toggleFocusBookmark());
         $('#btn-focus-bookmark-desktop')?.addEventListener('click', () => toggleFocusBookmark());
         $('#btn-focus-like')?.addEventListener('click', () => setFocusTaste(1));
         $('#btn-focus-dislike')?.addEventListener('click', () => setFocusTaste(-1));
+
+        // Event delegation for clickable inline purple [[Concept]] links anywhere inside Focus
+        $('#dashboard-stage-focus')?.addEventListener('click', (e) => {
+            const linkBtn = e.target.closest('.inline-concept-link');
+            if (!linkBtn) return;
+            e.preventDefault();
+            const targetTitle = linkBtn.dataset.conceptTarget || linkBtn.textContent.trim();
+            const parentText = (linkBtn.closest('p, li, blockquote')?.textContent || '').trim().slice(0, 220);
+            openBranchedConcept(targetTitle, parentText);
+        });
 
         $('#btn-discovery-save-spark')?.addEventListener('click', async () => {
             if (!state.concept) return;

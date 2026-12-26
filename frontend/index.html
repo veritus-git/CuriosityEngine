@@ -22,6 +22,9 @@
         href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;0,600&family=Inter:wght@300;400;500;600;700&display=swap"
         rel="stylesheet">
 
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+
     <link rel="icon" type="image/png" href="/assets/icon-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
     <link rel="stylesheet" href="/css/base.css?v=13">
@@ -31,7 +34,7 @@
     <link rel="stylesheet" href="/css/onboarding.css?v=4">
     <link rel="stylesheet" href="/css/dashboard.css?v=3">
     <link rel="stylesheet" href="/css/focus.css?v=16">
-    <link rel="stylesheet" href="/css/explore.css?v=8">
+    <link rel="stylesheet" href="/css/explore.css?v=9">
     <link rel="stylesheet" href="/css/mobile.css?v=8">
 </head>
 
@@ -758,6 +761,13 @@
 
                             <!-- Editorial Article Content (Scrolls cleanly) -->
                             <div class="focus-article-wrap">
+                                <!-- Branch Return Breadcrumb (Shown when diving into a clicked [[Concept]]) -->
+                                <button type="button" class="focus-branch-return" id="btn-focus-branch-return" hidden>
+                                    <span class="focus-branch-return__arrow" aria-hidden="true">←</span>
+                                    <span class="focus-branch-return__prefix" data-i18n="feed.branch_return_prefix"></span>
+                                    <span class="focus-branch-return__title" id="focus-branch-return-title"></span>
+                                </button>
+
                                 <!-- Clean Editorial Header (Starts immediately above the fold, zero empty void) -->
                                 <header class="focus-editorial-header" id="focus-cover-hero">
                                     <span class="focus-editorial-domain" id="focus-inline-domain"></span>
@@ -1122,7 +1132,7 @@
 
     <!-- Application Scripts -->
     <script src="/js/router.js?v=3"></script>
-    <script src="/app.js?v=26"></script>
+    <script src="/app.js?v=27"></script>
 </body>
 
 </html>
