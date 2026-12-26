@@ -659,7 +659,8 @@ def _format_session_message(row: Dict[str, Any]) -> Dict[str, Any]:
 def get_mastered_concepts_with_embeddings(limit: int = 200) -> List[Dict[str, Any]]:
     conn = get_connection()
     rows = conn.execute(
-        "SELECT id, title, domain, summary, essence, embedding, mastered_at "
+        "SELECT id, title, domain, summary, essence, embedding, mastered_at, source_mode, "
+        "length(COALESCE(intuitive_model, '')) AS intro_len "
         "FROM concepts WHERE status = 'mastered' AND embedding IS NOT NULL "
         "ORDER BY mastered_at DESC, id DESC LIMIT ?",
         (limit,),

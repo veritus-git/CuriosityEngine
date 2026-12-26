@@ -24,7 +24,8 @@ from .database import (
     get_recent_user_questions, get_skipped_or_abandoned_concepts,
     get_liked_concepts, get_daily_paradox_cache, save_daily_paradox_cache,
     update_concept_feedback, get_queued_batch_proposals,
-    promote_queued_batch_to_suggested, clear_queued_proposals
+    promote_queued_batch_to_suggested, clear_queued_proposals,
+    _concept_tokens, _tokens_match_polish
 )
 from .ai import (
     generate_ai_json, generate_embedding, generate_embeddings_batch, fallback_semantic_vector,
@@ -920,6 +921,9 @@ def find_related_concepts_for_concept(
     for m in mastered:
         if m["id"] == concept.get("id"):
             continue
+        # Ignore unvisited auto-extracted co_explored stubs so we only link real explored threads
+        if m.get("source_mode") == "co_explored" and (m.get("intro_len") or 0) < 40:
+            continue
         m_vec = m.get("embedding")
         if not m_vec or len(m_vec) != len(vec):
             continue
@@ -935,7 +939,18 @@ def find_related_concepts_for_concept(
             }))
 
     scored.sort(key=lambda x: x[0], reverse=True)
-    return [item for _, item in scored[:top_k]]
+    # Deduplicate near-identical Polish/stem titles
+    unique_items: List[Dict[str, Any]] = []
+    seen_token_sets: List[List[str]] = []
+    for _, item in scored:
+        toks = _concept_tokens(item["title"])
+        if any(_tokens_match_polish(toks, prev) for prev in seen_token_sets):
+            continue
+        seen_token_sets.append(toks)
+        unique_items.append(item)
+        if len(unique_items) >= top_k:
+            break
+    return unique_items
 
 
 # ─── Built-in Rabbit-Hole Streaming Chat ───

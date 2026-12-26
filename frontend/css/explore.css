@@ -5,9 +5,14 @@
 
 /* --- Mobile Focus Topbar Controls (Hidden on Desktop) --- */
 .mobile-focus-back-btn,
+.mobile-focus-context-btn,
 .mobile-focus-finish-btn,
 .vector-pill__text--mobile {
     display: none;
+}
+
+body.is-intro-loading .mobile-focus-context-btn {
+    display: none !important;
 }
 
 /* --- Discovery Minimalist Monochrome Utility Row --- */
@@ -795,35 +800,47 @@
     40% { opacity: 1; transform: scale(1.15); }
 }
 
-/* --- Semantic RAG Related Strip --- */
+/* --- Thread Context Sheet (Essence & Related Concepts tucked behind '...') --- */
+.focus-context-sheet__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
 .focus-related-strip {
     width: 100%;
-    max-width: 800px;
-    margin: 0 auto 0.25rem auto;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.85rem 1rem;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+}
+
+.focus-related-pills-wrap {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     gap: 0.45rem;
-    padding: 0.6rem 0.85rem;
-    background: rgba(255, 255, 255, 0.025);
-    border: 1px solid var(--border-subtle);
-    border-radius: 12px;
 }
 
 .focus-related-strip__label {
     font-family: var(--font-mono);
-    font-size: 0.72rem;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
     color: var(--text-tertiary);
-    margin-right: 0.2rem;
 }
 
 .related-pill {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    padding: 0.22rem 0.65rem;
+    padding: 0.32rem 0.75rem;
     border-radius: 999px;
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     font-weight: 500;
     color: var(--vector-accent-light);
     background: var(--vector-accent-subtle);
@@ -837,14 +854,13 @@
     color: #ffffff;
 }
 
-/* --- Saved Essence ("Aha!") Callout --- */
+/* --- Saved Essence Callout (Inside Context Sheet) --- */
 .focus-essence-card {
     width: 100%;
-    max-width: 800px;
-    margin: 0 auto 0.5rem auto;
-    padding: 0.95rem 1.15rem;
-    background: var(--vector-accent-subtle);
-    border: 1px solid var(--vector-accent-glow);
+    margin: 0;
+    padding: 0.95rem 1.05rem;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 14px;
     text-align: left;
 }
@@ -857,12 +873,12 @@
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--vector-accent-light);
-    margin-bottom: 0.35rem;
+    margin-bottom: 0.4rem;
 }
 
 .focus-essence-card__text {
-    font-size: 0.95rem;
-    line-height: 1.6;
+    font-size: 0.93rem;
+    line-height: 1.62;
     color: var(--text-primary);
     margin: 0;
 }

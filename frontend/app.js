@@ -273,6 +273,7 @@
     function setIntroLoadingUI(isLoading) {
         const body = $('#focus-reading-body');
         if (body) body.classList.toggle('is-intro-loading', Boolean(isLoading));
+        document.body.classList.toggle('is-intro-loading', Boolean(isLoading));
     }
 
     function sanitizeDashes(str) {
@@ -2092,6 +2093,16 @@
         }
     }
 
+    function openFocusContextModal() {
+        const bd = $('#focus-context-modal-backdrop');
+        if (bd) bd.hidden = false;
+    }
+
+    function closeFocusContextModal() {
+        const bd = $('#focus-context-modal-backdrop');
+        if (bd) bd.hidden = true;
+    }
+
     // ─── Built-in Rabbit-Hole Exploration Thread (Streaming SSE) ───
     function renderRabbitHole() {
         const threadEl = $('#rabbit-hole-thread');
@@ -2101,18 +2112,20 @@
         const essCard = $('#focus-essence-card');
         const essText = $('#focus-essence-text');
 
-        // 1. Related RAG concepts strip
+        // 1. Related RAG concepts & Saved Essence (tucked inside subtle '...' Context Sheet!)
         const related = state.relatedConcepts || [];
+        const hasRelated = related.length > 0;
         if (relStrip && relPills) {
-            if (related.length > 0) {
+            if (hasRelated) {
                 relStrip.hidden = false;
                 relPills.innerHTML = '';
                 related.forEach(rc => {
                     const pill = document.createElement('button');
                     pill.type = 'button';
                     pill.className = 'related-pill';
-                    pill.textContent = sanitizeDashes(rc.title);
+                    pill.textContent = capitalizeTitle(rc.title);
                     pill.addEventListener('click', () => {
+                        closeFocusContextModal();
                         if (!state.isStreaming) {
                             const promptText = langCode === 'pl'
                                 ? `Jak to się łączy z "${rc.title}"?`
@@ -2127,16 +2140,22 @@
             }
         }
 
-        // 2. Saved Essence card
+        const ess = (state.concept?.essence || '').trim();
+        const hasEssence = Boolean(ess);
         if (essCard && essText) {
-            const ess = state.concept?.essence || '';
-            if (ess.trim()) {
+            if (hasEssence) {
                 essCard.hidden = false;
                 essText.textContent = sanitizeDashes(ess);
             } else {
                 essCard.hidden = true;
             }
         }
+
+        const hasContext = hasRelated || hasEssence;
+        const ctxMobileBtn = $('#btn-focus-context-mobile');
+        const ctxDesktopBtn = $('#btn-focus-context-desktop');
+        if (ctxMobileBtn) ctxMobileBtn.hidden = !hasContext;
+        if (ctxDesktopBtn) ctxDesktopBtn.hidden = !hasContext;
 
         // 3. Messages thread
         if (threadEl) {
@@ -3302,6 +3321,13 @@
         });
 
         // Effortless Zero-Lock-In Back from Focus Reader + Branch Return + Inline [[Concept]] Clicks
+        $('#btn-focus-context-mobile')?.addEventListener('click', openFocusContextModal);
+        $('#btn-focus-context-desktop')?.addEventListener('click', openFocusContextModal);
+        $('#btn-close-focus-context-modal')?.addEventListener('click', closeFocusContextModal);
+        $('#focus-context-modal-backdrop')?.addEventListener('click', (e) => {
+            if (e.target.id === 'focus-context-modal-backdrop') closeFocusContextModal();
+        });
+
         $('#btn-mobile-focus-abandon')?.addEventListener('click', () => leaveActiveFocus(false));
         $('#btn-focus-back-desktop')?.addEventListener('click', () => leaveActiveFocus(false));
         $('#btn-focus-branch-return')?.addEventListener('click', () => leaveActiveFocus(false));

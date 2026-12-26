@@ -34,8 +34,8 @@
     <link rel="stylesheet" href="/css/onboarding.css?v=4">
     <link rel="stylesheet" href="/css/dashboard.css?v=3">
     <link rel="stylesheet" href="/css/focus.css?v=16">
-    <link rel="stylesheet" href="/css/explore.css?v=11">
-    <link rel="stylesheet" href="/css/mobile.css?v=8">
+    <link rel="stylesheet" href="/css/explore.css?v=12">
+    <link rel="stylesheet" href="/css/mobile.css?v=9">
 </head>
 
 <body>
@@ -68,7 +68,14 @@
             </div>
 
             <nav class="topbar__nav">
-                <!-- Mobile Focus Bookmark Pill (Visible ONLY on mobile during active Focus session) -->
+                <!-- Mobile Focus Context (...) & Bookmark Pill (Visible ONLY on mobile during active Focus session) -->
+                <button type="button" class="mobile-focus-context-btn" id="btn-focus-context-mobile" hidden aria-label="Kontekst wątku">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <circle cx="5" cy="12" r="2"></circle>
+                        <circle cx="12" cy="12" r="2"></circle>
+                        <circle cx="19" cy="12" r="2"></circle>
+                    </svg>
+                </button>
                 <button type="button" class="mobile-focus-finish-btn" id="btn-mobile-focus-bookmark">
                     <span class="focus-bookmark-star" aria-hidden="true">☆</span>
                     <span class="focus-bookmark-label" data-i18n="feed.save_btn"></span>
@@ -776,18 +783,6 @@
                                 </header>
 
                                 <div class="focus-reading-body" id="focus-reading-body">
-                                    <!-- Semantic RAG Related Concepts Strip -->
-                                    <div class="focus-related-strip" id="focus-related-strip" hidden>
-                                        <span class="focus-related-strip__label" data-i18n="chat.related_label"></span>
-                                        <div id="focus-related-pills" style="display:contents;"></div>
-                                    </div>
-
-                                    <!-- Saved Essence ("Aha!") Callout (Visible on mastered/reopened topics) -->
-                                    <div class="focus-essence-card" id="focus-essence-card" hidden>
-                                        <span class="focus-essence-card__label" data-i18n="chat.essence_label"></span>
-                                        <p class="focus-essence-card__text" id="focus-essence-text"></p>
-                                    </div>
-
                                     <!-- Editorial Micro-Essay Document (Streams Live!) -->
                                     <article class="focus-article" id="focus-concept-model"></article>
 
@@ -804,6 +799,10 @@
                                         <button type="button" class="focus-taste-btn focus-taste-btn--desktop-only" id="btn-focus-bookmark-desktop">
                                             <span class="focus-bookmark-star" aria-hidden="true">☆</span>
                                             <span class="focus-bookmark-label" data-i18n="feed.save_btn"></span>
+                                        </button>
+                                        <button type="button" class="focus-taste-btn focus-taste-btn--desktop-only" id="btn-focus-context-desktop" hidden>
+                                            <span aria-hidden="true">⋯</span>
+                                            <span data-i18n="chat.context_btn_label"></span>
                                         </button>
                                     </div>
 
@@ -1047,6 +1046,27 @@
             </div>
         </div>
 
+        <!-- Thread Context Sheet (Hidden behind subtle '...' button so reading stays distraction-free) -->
+        <div class="modal-backdrop" id="focus-context-modal-backdrop" hidden>
+            <div class="modal-card modal-card--context">
+                <div class="sheet-grabber" aria-hidden="true"></div>
+                <div class="modal-header">
+                    <h2 class="modal-title" style="font-size:1.05rem;" data-i18n="chat.context_sheet_title"></h2>
+                    <button type="button" class="modal-close" id="btn-close-focus-context-modal" aria-label="Close">&times;</button>
+                </div>
+                <div class="focus-context-sheet__body">
+                    <div class="focus-essence-card" id="focus-essence-card" hidden>
+                        <span class="focus-essence-card__label" data-i18n="chat.essence_label"></span>
+                        <p class="focus-essence-card__text" id="focus-essence-text"></p>
+                    </div>
+                    <div class="focus-related-strip" id="focus-related-strip" hidden>
+                        <span class="focus-related-strip__label" data-i18n="chat.related_label"></span>
+                        <div class="focus-related-pills-wrap" id="focus-related-pills"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Dedicated Non-Overlapping Focus Chat Composer Dock (Visible ONLY during Focus) -->
         <div class="rh-composer-dock" id="rh-composer-dock">
             <form class="rh-composer" id="rabbit-hole-form">
@@ -1132,7 +1152,7 @@
 
     <!-- Application Scripts -->
     <script src="/js/router.js?v=3"></script>
-    <script src="/app.js?v=29"></script>
+    <script src="/app.js?v=30"></script>
 </body>
 
 </html>
