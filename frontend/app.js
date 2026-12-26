@@ -2086,7 +2086,7 @@
         }
     }
 
-    async function sendRabbitHoleTurn(userText, mode = 'free', displayOverride = null) {
+    async function sendRabbitHoleTurn(userText, mode = 'free', displayOverride = null, skipUserBubble = false) {
         if (!state.concept || state.isStreaming) return;
         const text = (userText || '').trim();
         if (!text && mode === 'free') return;
@@ -2101,7 +2101,7 @@
         if (emptyHint) emptyHint.remove();
 
         const shownUser = displayOverride || text;
-        if (threadEl && shownUser) {
+        if (threadEl && shownUser && !skipUserBubble) {
             threadEl.appendChild(buildRabbitHoleMsgEl('user', shownUser));
         }
 
@@ -2195,10 +2195,20 @@
             renderRabbitHoleChips(finalChips);
             if (mainEl) mainEl.scrollTop = mainEl.scrollHeight;
         } catch (err) {
+            const rawMsg = (err && err.message) ? String(err.message) : '';
+            const isNetworkDrop = /load failed|failed to fetch|networkerror|aborted/i.test(rawMsg);
+            const friendlyMsg = isNetworkDrop ? t('errors.stream_dropped') : (rawMsg || t('errors.server_down'));
             if (assistantBubble) {
-                assistantBubble.innerHTML = `<p style="color:#f87171;">${escapeHtml(err.message || t('errors.server_down'))}</p>`;
+                assistantBubble.innerHTML = `
+                    <p style="color:#f87171; margin:0 0 0.6rem 0;">${escapeHtml(friendlyMsg)}</p>
+                    <button type="button" class="btn btn--secondary btn--small rh-retry-btn">${escapeHtml(t('errors.retry_btn'))}</button>
+                `;
+                assistantBubble.querySelector('.rh-retry-btn')?.addEventListener('click', () => {
+                    assistantEl.remove();
+                    sendRabbitHoleTurn(text, mode, shownUser, true);
+                });
             }
-            showToast(err.message || t('errors.server_down'));
+            showToast(friendlyMsg);
         } finally {
             setRabbitHoleBusy(false);
         }
@@ -3356,9 +3366,11 @@
         return p.innerHTML;
     }
 
-    // ─── Instant Dev Hot-Reload & CSS Hot-Swap ───
+    // ─── Instant Dev Hot-Reload & CSS Hot-Swap (Localhost dev only - never wastes iOS 5G SSE slots!) ───
     function initDevLiveReload() {
         if (!window.EventSource) return;
+        const host = window.location.hostname;
+        if (host !== 'localhost' && host !== '127.0.0.1') return;
         let es = null;
         let retryTimeout = null;
 

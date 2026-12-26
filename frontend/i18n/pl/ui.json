@@ -245,6 +245,8 @@
     },
     "errors": {
         "server_down": "Błąd połączenia z serwerem. Upewnij się, że backend działa.",
+        "stream_dropped": "Połączenie zostało chwilowo przerwane (np. przez sieć lub uśpienie ekranu).",
+        "retry_btn": "Spróbuj ponownie",
         "copy_failed": "Nie udało się skopiować promptu."
     },
     "dates": {

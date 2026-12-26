@@ -245,6 +245,8 @@
     },
     "errors": {
         "server_down": "Could not connect to the server. Make sure the backend is running.",
+        "stream_dropped": "Connection was briefly interrupted (network switch or screen sleep).",
+        "retry_btn": "Try again",
         "copy_failed": "Could not copy prompt."
     },
     "dates": {

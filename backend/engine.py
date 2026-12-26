@@ -958,6 +958,45 @@ def _extract_chips_from_reply(full_text: str) -> Tuple[str, List[str]]:
     return clean_body, chips
 
 
+async def _iter_stream_with_keepalive(
+    source_iter: AsyncIterator[str],
+    interval: float = 3.0,
+) -> AsyncIterator[Optional[str]]:
+    """
+    Yield text deltas from an async iterator while emitting None keepalive ticks every `interval` seconds.
+    Keeps iOS Safari / 5G / reverse-proxy SSE connections alive during LLM thinking pauses.
+    """
+    queue: asyncio.Queue = asyncio.Queue()
+    sentinel = object()
+
+    async def _pump():
+        try:
+            async for chunk in source_iter:
+                await queue.put(("data", chunk))
+        except Exception as exc:
+            await queue.put(("error", exc))
+        finally:
+            await queue.put(("done", sentinel))
+
+    pump_task = asyncio.create_task(_pump())
+    try:
+        while True:
+            try:
+                kind, payload = await asyncio.wait_for(queue.get(), timeout=interval)
+            except asyncio.TimeoutError:
+                yield None
+                continue
+            if kind == "data":
+                yield payload
+            elif kind == "error":
+                raise payload
+            else:
+                break
+    finally:
+        if not pump_task.done():
+            pump_task.cancel()
+
+
 async def stream_concept_intro(concept_id: int) -> AsyncIterator[str]:
     """
     Stream a crisp, short 2-3 paragraph opening hook directly to the Focus screen over SSE,
@@ -979,7 +1018,10 @@ async def stream_concept_intro(concept_id: int) -> AsyncIterator[str]:
     hold_tail = len(_CHIPS_START) + 2
 
     try:
-        async for delta in stream_ai_chat(llm_messages):
+        async for delta in _iter_stream_with_keepalive(stream_ai_chat(llm_messages), interval=3.0):
+            if delta is None:
+                yield ": keepalive\n\n"
+                continue
             full_buffer += delta
             if marker_seen:
                 continue
@@ -1100,7 +1142,10 @@ async def stream_rabbit_hole_turn(
     hold_tail = len(_CHIPS_START) + 2
 
     try:
-        async for delta in stream_ai_chat(llm_messages):
+        async for delta in _iter_stream_with_keepalive(stream_ai_chat(llm_messages), interval=3.0):
+            if delta is None:
+                yield ": keepalive\n\n"
+                continue
             full_buffer += delta
             if marker_seen:
                 continue
