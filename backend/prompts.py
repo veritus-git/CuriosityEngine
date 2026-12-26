@@ -51,38 +51,97 @@ def _get_grounding_instruction(level: str, language: str = "en") -> str:
     if language == "pl":
         if level == "ground_zero":
             return (
-                "POZIOM NAUKI (Podstawowy / Intuicyjny): Tłumacz po ludzku, żywo i na konkretnych fizycznych lub codziennych obrazkach - "
-                "tak żeby czytelnik realnie poczuł moment 'ooo, teraz kumam!'. "
-                "Na tym poziomie NIE wrzucaj abstrakcyjnych wzorów, funkcji typu f(x) ani układów współrzędnych (chyba że użytkownik sam poprosi o matematykę). "
-                "Zamiast machać ręką ogólnikami typu 'z powodów matematycznych nie da się', przeprowadź krok po kroku przez jeden namacalny przykład."
+                "STYL JĘZYKA (Jasno od zera, bez spłycania): Nie zakładaj wcześniejszej wiedzy specjalistycznej - każde trudniejsze pojęcie "
+                "wytłumacz prosto w locie i zaczynaj od namacalnego obrazu w głowie. NIE traktuj jednak tego jako zakazu wchodzenia w głąb: "
+                "gdy temat jest konkretny albo użytkownik pyta o mechanizm pod maską, pokaż jak to naprawdę działa krok po kroku na małych, "
+                "konkretnych przykładach liczbowych i wizualizacjach zamiast zatrzymywać się na samej powierzchni."
             )
         elif level == "deep":
             return (
-                "POZIOM NAUKI (Zaawansowany / Akademicki): Pisz na solidnym poziomie uniwersyteckim / inżynierskim - ścisłe mechanizmy, "
+                "STYL JĘZYKA (Zaawansowany / Akademicki): Pisz na solidnym poziomie uniwersyteckim / inżynierskim - ścisłe mechanizmy, "
                 "formalna precyzja, konkretne zależności, ograniczenia i niuanse, bez spłycania."
             )
         else:
             return (
-                "POZIOM NAUKI (Średni / Builder): Naturalny balans między mocną, konkretną intuicją a realnym mechanizmem pod maską. "
+                "STYL JĘZYKA (Średni / Inżynierski): Naturalny balans między mocną, konkretną intuicją a realnym mechanizmem pod maską. "
                 "Konkretnie, merytorycznie i po ludzku - jak świetna rozmowa z bystrym znajomym, który naprawdę rozumie temat."
             )
     else:
         if level == "ground_zero":
             return (
-                "LEARNING LEVEL (Beginner / Intuitive): Explain vividly with one concrete physical or everyday mental picture "
-                "so the reader genuinely feels the 'aha!' click. Do NOT drop abstract equations, f(x) notation, or coordinate plots unless the user asks for math. "
-                "Never hand-wave with vague phrases like 'for mathematical reasons it is impossible' - walk clearly through the real reason."
+                "EXPLANATION STYLE (Clear from scratch, never shallow): Assume zero prerequisites - translate technical terms on the fly "
+                "and anchor ideas in vivid mental pictures. Never treat this as a ban on real depth: when exploring a specific mechanism or "
+                "answering how something actually works under the hood, walk through the genuine mechanics step by step with concrete small examples and visuals."
             )
         elif level == "deep":
             return (
-                "LEARNING LEVEL (Advanced / University): Write with genuine university/engineering rigor - precise mechanisms, "
+                "EXPLANATION STYLE (Advanced / University): Write with genuine university/engineering rigor - precise mechanisms, "
                 "first-principles logic, formal nuances, and tradeoffs without watering anything down."
             )
         else:
             return (
-                "LEARNING LEVEL (Intermediate / Builder): A natural balance between crisp intuition and how things actually work under the hood. "
+                "EXPLANATION STYLE (Intermediate / Builder): A natural balance between crisp intuition and how things actually work under the hood. "
                 "Substantive, clear, and conversational."
             )
+
+
+def _get_adaptive_depth_instruction(concept: Dict[str, Any], is_chat: bool, language: str = "en") -> str:
+    """
+    Dynamically adapt explanation depth to WHERE the user is in the curiosity journey:
+    - Broad entry / paradox / cross-domain -> Intuition + analogy + clean visual ('aha!' first).
+    - Branched sub-concept / deep-dive / specific query -> 50/50 3Blue1Brown clarity + real mechanism under the hood.
+    - Follow-up chat -> Match question specificity: full concrete mechanics & worked examples when asked 'how it works'.
+    """
+    source_mode = (concept.get("source_mode") or "").lower()
+    title_lower = (concept.get("title") or "").lower()
+
+    if is_chat:
+        if language == "pl":
+            return (
+                "ADAPTACYJNA GŁĘBIA ROZMOWY: Zawsze tłumacz jasno, naturalnie i po ludzku, ale dopasuj konkretność dokładnie do pytania:\n"
+                "- Jeśli użytkownik pyta o zasadę działania konkretnego mechanizmu/elementu (np. macierze, AI, algorytm, jak to policzyć): "
+                "NIE ślizgaj się po samej metaforze - wejdź w realny mechanizm pod maską z konkretnymi danymi, małym rozpisaniem krok po kroku (np. małe liczby, konkretny przykład) i schematem SVG.\n"
+                "- Jeśli użytkownik prosi prościej albo pyta o intuicję/paradoks: postaw na krystalicznie jasną analogię i obrazek."
+            )
+        return (
+            "ADAPTIVE CHAT DEPTH: Always stay clear, natural, and human, while matching the exact specificity of the question:\n"
+            "- When the user asks how a specific mechanism works under the hood (e.g. matrices, AI, algorithms, calculations): "
+            "do NOT stop at surface metaphors - explain the real mechanics step by step with concrete worked examples (small numbers/steps) and an SVG visual.\n"
+            "- When the user asks for a simpler take or broader intuition: lean into vivid analogy and visual clarity."
+        )
+
+    is_paradox_or_broad = (
+        source_mode in ("mental_fog", "paradox", "incursion", "cross_domain", "starter_select")
+        or "paradoks" in title_lower
+        or "paradox" in title_lower
+    )
+
+    if is_paradox_or_broad:
+        if language == "pl":
+            return (
+                "TRYB WEJŚCIA (Temat ogólny / Paradoks / Ciekawostka wysokich lotów): "
+                "Priorytet to lekkość, błyskotliwa intuicja, świetna analogia i klarowna wizualizacja SVG, dzięki którym czytelnik "
+                "natychmiast łapie sedno i pamięta ideę na tyle dobrze, że sam opowie ją znajomym. Bez zbędnej ściany wzorów na starcie."
+            )
+        return (
+            "ENTRY MODE (Broad Idea / Paradox): Prioritize effortless intuition, a vivid analogy, and a clean SVG visual so the core idea "
+            "clicks immediately and sticks memorably without an unnecessary wall of equations."
+        )
+
+    # Branched sub-concept, deep_dive, adjacent, or direct user_thought / spark -> 50/50 3Blue1Brown mode
+    if language == "pl":
+        return (
+            "TRYB ROZWINIĘCIA (50/50 - Styl 3Blue1Brown: Jasno + Konkret Pod Maską): "
+            "To konkretna odnoga, głęboki mechanizm albo własne pytanie użytkownika. "
+            "Połącz krystalicznie jasny, naturalny język i dobrą intuicję (50%) z PRAWDZIWYM mechanizmem pod maską (50%) - "
+            "nie zatrzymuj się na samej powierzchni! Pokaż konkretnie jak to działa na małym, czytelnym przykładzie (np. małe liczby, konkretne kroki, "
+            "jak w praktyce działa dana struktura) oraz zobrazuj to czystym schematem SVG."
+        )
+    return (
+        "DEEP-BRANCH MODE (50/50 - 3Blue1Brown Style: Crystal Clarity + Real Mechanics): "
+        "This is a specific sub-concept, deep dive, or direct user query. Combine natural, crystal-clear intuition (50%) with the REAL mechanism "
+        "under the hood (50%) - never stay purely on the surface! Walk through a small concrete worked example (small numbers/steps) plus a clean SVG diagram."
+    )
 
 
 def _get_form_of_address_instruction(form: Optional[str], language: str = "en") -> str:
@@ -718,7 +777,10 @@ def build_intro_stream_messages(
     lang_inst = _get(prompts, "language_instruction", default="")
     sys_prompt = sys_tpl.replace("{language_instruction}", lang_inst)
 
-    ctx_parts = [_get_grounding_instruction(level, lang)]
+    ctx_parts = [
+        _get_adaptive_depth_instruction(concept, is_chat=False, language=lang),
+        _get_grounding_instruction(level, lang),
+    ]
     addr = _get_form_of_address_instruction(form_of_address, lang)
     if addr:
         ctx_parts.append(addr)
@@ -763,11 +825,13 @@ def build_rabbit_hole_chat_messages(
     sys_prompt = sys_template.replace("{language_instruction}", lang_instruction)
 
     grounding = _get_grounding_instruction(level, lang)
+    adaptive_depth = _get_adaptive_depth_instruction(concept, is_chat=True, language=lang)
     address_inst = _get_form_of_address_instruction(form_of_address, lang)
 
     ctx_blocks = [
         f"TOPIC: {concept.get('title', '')} ({concept.get('domain', 'General')})",
         f"INITIAL HOOK:\n{(concept.get('intuitive_model') or concept.get('summary') or '')[:1400]}",
+        adaptive_depth,
         grounding,
     ]
     if address_inst:
