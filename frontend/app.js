@@ -1414,23 +1414,62 @@
         }
     }
 
+    function capitalizeTitle(str) {
+        const s = sanitizeDashes((str || '').trim());
+        if (!s) return '';
+        const first = s.charAt(0);
+        const second = s.charAt(1);
+        if (first === first.toLowerCase() && first !== first.toUpperCase() && (!second || second === second.toLowerCase())) {
+            return first.toUpperCase() + s.slice(1);
+        }
+        return s;
+    }
+
+    function extractCleanContextSnippet(el, clickedText = '') {
+        if (!el) return '';
+        const clone = el.cloneNode(true);
+        // Convert rendered KaTeX back into clean $tex$ so .textContent never duplicates MathML + HTML (e.g. "21282^{128}2128")
+        clone.querySelectorAll('.katex').forEach(kNode => {
+            const ann = kNode.querySelector('annotation[encoding="application/x-tex"]');
+            const tex = ann ? ann.textContent.trim() : '';
+            const htmlTxt = kNode.querySelector('.katex-html')?.textContent?.trim() || '';
+            const replacement = tex ? `$${tex}$` : htmlTxt;
+            kNode.replaceWith(document.createTextNode(replacement));
+        });
+        const fullText = sanitizeDashes((clone.textContent || '').replace(/\s+/g, ' ').trim());
+        if (!fullText) return '';
+        if (fullText.length <= 240) return fullText;
+
+        // Pick complete sentence(s) containing the clicked link instead of slicing mid-sentence
+        const sentences = fullText.match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g) || [fullText];
+        const needle = (clickedText || '').trim().toLowerCase();
+        let best = sentences.find(s => needle && s.toLowerCase().includes(needle)) || sentences[0];
+        best = best.trim();
+        if (best.length > 260) {
+            const cut = best.slice(0, 240);
+            const lastSpace = cut.lastIndexOf(' ');
+            best = (lastSpace > 120 ? cut.slice(0, lastSpace) : cut).replace(/[,;:\s-]+$/, '') + '...';
+        }
+        return best;
+    }
+
     async function openBranchedConcept(targetTitle, contextSnippet = '') {
-        const clean = sanitizeDashes((targetTitle || '').trim());
+        const clean = capitalizeTitle(targetTitle);
         if (!clean || state.isStreaming) return;
 
-        // Push current topic onto focusStack so < returns right back to it!
-        if (state.concept && state.concept.id && state.concept.title.trim().toLowerCase() !== clean.toLowerCase()) {
-            state.focusStack = state.focusStack || [];
-            state.focusStack.push({ id: state.concept.id, title: state.concept.title });
-        }
-
-        const parentId = state.concept?.id || null;
+        const prevConcept = state.concept ? { id: state.concept.id, title: state.concept.title } : null;
+        const parentId = prevConcept?.id || null;
         try {
             const res = await api('POST', '/api/topics/branch', {
                 title: clean,
                 parent_concept_id: parentId,
                 context_snippet: contextSnippet,
             });
+            // Push previous topic onto return stack only when navigating to a different concept
+            if (prevConcept && res.concept && res.concept.id !== prevConcept.id) {
+                state.focusStack = state.focusStack || [];
+                state.focusStack.push(prevConcept);
+            }
             state.concept = res.concept;
             state.prompt = res.prompt;
             state.messages = res.messages || [];
@@ -1443,7 +1482,6 @@
                 streamActiveIntro(state.concept.id);
             }
         } catch (err) {
-            if (state.focusStack && state.focusStack.length > 0) state.focusStack.pop();
             syncBranchBreadcrumb();
             showToast(err.message || t('errors.server_down'));
         }
@@ -1647,13 +1685,14 @@
             if (state.concept) {
                 const catText = sanitizeDashes(state.concept.domain || 'General');
                 const formattedDomain = catText.charAt(0).toUpperCase() + catText.slice(1).toLowerCase();
-                if (fTitle) fTitle.textContent = sanitizeDashes(state.concept.title);
+                const displayTitle = capitalizeTitle(state.concept.title);
+                if (fTitle) fTitle.textContent = displayTitle;
                 if (fDomain) fDomain.textContent = formattedDomain;
-                if (fInlineTitle) fInlineTitle.textContent = sanitizeDashes(state.concept.title);
+                if (fInlineTitle) fInlineTitle.textContent = displayTitle;
                 if (fInlineDomain) fInlineDomain.textContent = formattedDomain;
                 if (fInlineHook) {
                     const hookTxt = sanitizeDashes((state.concept.summary || '').trim());
-                    fInlineHook.textContent = hookTxt;
+                    fInlineHook.innerHTML = hookTxt ? inlineMarkdown(escapeHtml(hookTxt)) : '';
                     fInlineHook.hidden = !hookTxt;
                 }
                 if (fModel) {
@@ -3271,13 +3310,14 @@
         $('#btn-focus-like')?.addEventListener('click', () => setFocusTaste(1));
         $('#btn-focus-dislike')?.addEventListener('click', () => setFocusTaste(-1));
 
-        // Event delegation for clickable inline purple [[Concept]] links anywhere inside Focus
+        // Event delegation for clickable inline [[Concept]] links anywhere inside Focus
         $('#dashboard-stage-focus')?.addEventListener('click', (e) => {
             const linkBtn = e.target.closest('.inline-concept-link');
             if (!linkBtn) return;
             e.preventDefault();
             const targetTitle = linkBtn.dataset.conceptTarget || linkBtn.textContent.trim();
-            const parentText = (linkBtn.closest('p, li, blockquote')?.textContent || '').trim().slice(0, 220);
+            const parentEl = linkBtn.closest('p, li, blockquote');
+            const parentText = extractCleanContextSnippet(parentEl, linkBtn.textContent.trim());
             openBranchedConcept(targetTitle, parentText);
         });
 

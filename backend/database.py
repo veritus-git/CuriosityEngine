@@ -252,6 +252,122 @@ def get_concept_by_title(title: str) -> Optional[Dict[str, Any]]:
     return dict(row) if row else None
 
 
+_PL_FOLD_TABLE = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")
+
+
+def _concept_tokens(text: str) -> List[str]:
+    """Fold Polish diacritics, lowercase, strip punctuation, return meaningful tokens."""
+    folded = (text or "").translate(_PL_FOLD_TABLE).lower()
+    cleaned = "".join(ch if (ch.isalnum() or ch.isspace()) else " " for ch in folded)
+    stop = {"w", "z", "i", "o", "na", "do", "od", "po", "za", "sie", "to", "a", "the", "of", "in", "on", "to", "and"}
+    return [t for t in cleaned.split() if len(t) >= 2 and t not in stop]
+
+
+def _tokens_match_polish(q_tokens: List[str], c_tokens: List[str]) -> bool:
+    """
+    True when two concept titles clearly refer to the same concept even across Polish inflections
+    (e.g. 'Paradoksu urodzin' vs 'Paradoks urodzin', 'Czarnego łabędzia' vs 'Paradoks czarnego łabędzia').
+    """
+    if not q_tokens or not c_tokens:
+        return False
+
+    def _tok_sim(a: str, b: str) -> bool:
+        if a == b:
+            return True
+        # Shared prefix of at least 5 chars (or 4 for 4-5 char words) handles Polish case endings
+        min_len = min(len(a), len(b))
+        if min_len < 4:
+            return False
+        pref = 0
+        for ca, cb in zip(a, b):
+            if ca == cb:
+                pref += 1
+            else:
+                break
+        required = 4 if min_len <= 5 else 5
+        return pref >= required and (pref / max(len(a), len(b))) >= 0.62
+
+    matched_q = sum(1 for qt in q_tokens if any(_tok_sim(qt, ct) for ct in c_tokens))
+    matched_c = sum(1 for ct in c_tokens if any(_tok_sim(ct, qt) for qt in q_tokens))
+
+    # Full match of both sides (inflection variants of the same phrase)
+    if matched_q == len(q_tokens) and matched_c == len(c_tokens):
+        return True
+
+    # Allow 1 extra framing word (e.g. 'Paradoks czarnego łabędzia' vs 'Czarny łabędź')
+    if len(q_tokens) >= 2 and len(c_tokens) >= 2:
+        if matched_q == len(q_tokens) and abs(len(c_tokens) - len(q_tokens)) <= 1:
+            return True
+        if matched_c == len(c_tokens) and abs(len(c_tokens) - len(q_tokens)) <= 1:
+            return True
+
+    return False
+
+
+def find_existing_concept_smart(title: str) -> Optional[Dict[str, Any]]:
+    """
+    Find an already-existing concept matching `title` (exact, normalized, or Polish inflection match).
+    Strongly prioritizes already-explored threads (status active/mastered with a real intro) so
+    branching into a previously studied topic reopens that existing chat instead of duplicating it.
+    """
+    raw = (title or "").strip()
+    if not raw:
+        return None
+
+    conn = get_connection()
+    # 1. Exact case-insensitive match, prioritizing explored concepts with real content
+    row = conn.execute(
+        """
+        SELECT * FROM concepts
+        WHERE LOWER(title) = LOWER(?)
+        ORDER BY
+            CASE
+                WHEN status IN ('active', 'mastered') AND length(COALESCE(intuitive_model, '')) >= 150 THEN 0
+                WHEN status IN ('active', 'mastered') THEN 1
+                WHEN status IN ('suggested', 'queued') THEN 2
+                ELSE 3
+            END,
+            id DESC
+        LIMIT 1
+        """,
+        (raw,),
+    ).fetchone()
+    if row:
+        conn.close()
+        return dict(row)
+
+    # 2. Normalized & Polish stem-token match across existing concepts
+    q_tokens = _concept_tokens(raw)
+    if not q_tokens:
+        conn.close()
+        return None
+
+    rows = conn.execute(
+        """
+        SELECT * FROM concepts
+        WHERE status IN ('active', 'mastered', 'suggested', 'queued')
+        ORDER BY
+            CASE
+                WHEN status IN ('active', 'mastered') AND length(COALESCE(intuitive_model, '')) >= 150 THEN 0
+                WHEN status IN ('active', 'mastered') THEN 1
+                ELSE 2
+            END,
+            id DESC
+        LIMIT 300
+        """
+    ).fetchall()
+    conn.close()
+
+    q_norm = " ".join(q_tokens)
+    for r in rows:
+        c_tokens = _concept_tokens(r["title"] or "")
+        if not c_tokens:
+            continue
+        if " ".join(c_tokens) == q_norm or _tokens_match_polish(q_tokens, c_tokens):
+            return dict(r)
+    return None
+
+
 def get_active_concept() -> Optional[Dict[str, Any]]:
     conn = get_connection()
     row = conn.execute(

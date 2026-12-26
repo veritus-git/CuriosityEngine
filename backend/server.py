@@ -22,6 +22,7 @@ from typing import Optional, List, Dict
 
 from .database import (
     init_db, get_active_concept, get_suggested_concept, get_concept, get_concept_by_title,
+    find_existing_concept_smart,
     create_concept, update_concept_status, get_mastered_concepts, get_sparks,
     create_spark, update_spark_status, get_graph_data, get_profile,
     update_profile, get_latest_batch_proposals, archive_unselected_batch_proposals,
@@ -736,6 +737,16 @@ async def regenerate_cold_start_route(req: RegenerateColdStartRequest, username:
     return {"cards": cards}
 
 
+def _normalize_branch_title(raw: str) -> str:
+    """Ensure branched concept titles start with an uppercase letter (preserving camelCase like iOS)."""
+    t = sanitize_dashes((raw or "").strip())
+    if not t:
+        return t
+    if t[0].islower() and (len(t) < 2 or not t[1].isupper()):
+        t = t[0].upper() + t[1:]
+    return t
+
+
 @app.post("/api/topics/branch")
 async def branch_into_inline_concept(
     req: BranchTopicRequest,
@@ -743,19 +754,20 @@ async def branch_into_inline_concept(
 ):
     """
     Open a clickable inline [[Concept]] into its own Focus Rabbit-Hole thread.
-    Reuses an existing concept if already explored, or creates a fresh one bridged to the parent topic.
+    Reuses an existing concept (including Polish inflection matches) if already explored so we never
+    create duplicates; otherwise creates a fresh capitalized concept bridged to the parent topic.
     """
-    title = sanitize_dashes((req.title or "").strip())
+    title = _normalize_branch_title(req.title)
     if not title:
         raise HTTPException(status_code=400, detail="Concept title is required.")
 
-    prev_active = get_active_concept()
-    if prev_active and prev_active["title"].strip().lower() != title.lower():
-        await leave_active_session_silently(prev_active["id"])
-
-    existing = get_concept_by_title(title)
+    existing = find_existing_concept_smart(title)
     profile = get_profile()
     lang = profile.get("language", "pl")
+
+    prev_active = get_active_concept()
+    if prev_active and (not existing or prev_active["id"] != existing["id"]):
+        await leave_active_session_silently(prev_active["id"])
 
     if existing:
         concept_id = existing["id"]
@@ -797,12 +809,14 @@ async def branch_into_inline_concept(
 
     msgs = get_session_messages(concept_id, limit=80)
     chips = (msgs[-1].get("chips") if msgs and msgs[-1].get("chips") else _parse_concept_chips(updated))
-    needs_intro = len((updated.get("intuitive_model") or "").strip()) < 360
+    intro_len = len((updated.get("intuitive_model") or "").strip())
+    needs_intro = (intro_len < 180) and (len(msgs) == 0)
     return sanitize_obj_dashes({
         "concept": updated,
         "messages": msgs,
         "chips": chips,
         "needs_intro": needs_intro,
+        "reused_existing": bool(existing),
         "related_concepts": find_related_concepts_for_concept(updated, top_k=3),
         "prompt": get_learning_prompt(concept_id),
         "state": "CONCEPT_ACTIVE",
