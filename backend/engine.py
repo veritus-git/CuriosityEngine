@@ -111,9 +111,12 @@ async def generate_batch_concept_suggestions(
     lock = _get_batch_lock(username)
 
     async with lock:
+        profile = get_profile()
+        today_str = date.today().isoformat()
         if not force:
             existing = get_latest_batch_proposals()
-            if existing and len(existing) >= 4:
+            is_today = (profile.get("daily_generated_date") == today_str)
+            if existing and len(existing) >= 4 and is_today:
                 return existing
 
         # 1. Gather rich context including actual user questions, likes, and dislikes
@@ -125,7 +128,6 @@ async def generate_batch_concept_suggestions(
         skipped = get_skipped_or_abandoned_concepts(limit=12)
         liked = get_liked_concepts(limit=10)
         inbox_sparks = get_sparks(status="inbox", limit=5)
-        profile = get_profile()
         lang = profile.get("language", "pl")
 
         # 2. Build batch generation prompt
@@ -621,8 +623,11 @@ async def leave_active_session_silently(concept_id: int) -> Dict[str, Any]:
     has_substance = intro_len >= 180 or len(messages) > 0
 
     if not has_substance and not concept.get("mastered_at"):
-        # User left before reading - restore to suggested cleanly
-        update_concept_status(concept_id, "suggested")
+        # User left before intro finished - return to suggested only if it wasn't a one-off thought/incursion
+        if concept.get("source_mode") in ("adjacent", "deep_dive", "cross_domain", "mental_fog"):
+            update_concept_status(concept_id, "suggested")
+        else:
+            update_concept_status(concept_id, "abandoned")
         return {"status": "returned_to_feed"}
 
     # Silently mark explored (mastered) so it appears in History and never locks the user in

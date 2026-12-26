@@ -517,9 +517,13 @@ def get_previously_proposed_concepts(limit: int = 25) -> List[Dict[str, Any]]:
 
 
 def get_mastered_concepts(limit: int = 50) -> List[Dict[str, Any]]:
+    """Return concepts actually explored by the user (excludes unvisited auto-extracted graph bridge stubs)."""
     conn = get_connection()
     rows = conn.execute(
-        "SELECT * FROM concepts WHERE status = 'mastered' ORDER BY mastered_at DESC, id DESC LIMIT ?",
+        """SELECT * FROM concepts
+           WHERE status = 'mastered'
+             AND (source_mode != 'co_explored' OR LENGTH(COALESCE(intuitive_model, '')) > 0)
+           ORDER BY mastered_at DESC, id DESC LIMIT ?""",
         (limit,)
     ).fetchall()
     conn.close()

@@ -7,6 +7,7 @@ import os
 import json
 import logging
 import asyncio
+from datetime import date
 from pathlib import Path
 from contextlib import asynccontextmanager
 
@@ -161,12 +162,16 @@ async def login(req: AuthRequest):
 async def get_app_state(username: str = Depends(get_current_user_token)):
     """Return unified state for the Zen Dashboard."""
     active = get_active_concept()
-    batch_proposals = get_latest_batch_proposals()
-    suggested = get_suggested_concept()
+    profile = get_profile()
+    today_str = date.today().isoformat()
+    raw_batch = get_latest_batch_proposals()
+    # Auto-refresh daily feed on a brand new day (keep same day's picks rock-solid)
+    is_today = (profile.get("daily_generated_date") == today_str)
+    batch_proposals = raw_batch if (raw_batch and is_today) else {}
+    suggested = get_suggested_concept() if is_today else None
     ai_status = get_ai_status()
     mastered = get_mastered_concepts(limit=100)
     sparks = get_sparks(status="inbox", limit=50)
-    profile = get_profile()
 
     messages = []
     chips = []
@@ -177,7 +182,7 @@ async def get_app_state(username: str = Depends(get_current_user_token)):
         state = "CONCEPT_ACTIVE"
         concept = active
         intro_text = (concept.get("intuitive_model") or "").strip()
-        needs_intro = len(intro_text) < 160
+        needs_intro = len(intro_text) < 360
         prompt = get_learning_prompt(active["id"])
         chips = _parse_concept_chips(concept)
         messages = get_session_messages(active["id"], limit=60)
@@ -475,13 +480,16 @@ async def reopen_topic_session(concept_id: int, username: str = Depends(get_curr
     if current_active and current_active["id"] != concept_id:
         update_concept_status(current_active["id"], "mastered" if current_active.get("mastered_at") else "proposed_unselected")
     update_concept_status(concept_id, "active")
+    updated = get_concept(concept_id)
     msgs = get_session_messages(concept_id, limit=80)
-    chips = (msgs[-1].get("chips") if msgs and msgs[-1].get("chips") else _parse_concept_chips(concept))
+    chips = (msgs[-1].get("chips") if msgs and msgs[-1].get("chips") else _parse_concept_chips(updated))
+    needs_intro = len((updated.get("intuitive_model") or "").strip()) < 360
     return sanitize_obj_dashes({
-        "concept": get_concept(concept_id),
+        "concept": updated,
         "messages": msgs,
         "chips": chips,
-        "related_concepts": find_related_concepts_for_concept(concept, top_k=3),
+        "needs_intro": needs_intro,
+        "related_concepts": find_related_concepts_for_concept(updated, top_k=3),
         "prompt": get_learning_prompt(concept_id),
         "state": "CONCEPT_ACTIVE",
     })

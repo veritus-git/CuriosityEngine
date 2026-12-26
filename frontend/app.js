@@ -267,6 +267,12 @@
 
     let _batchInFlightPromise = null;
     let _batchReqSeq = 0;
+    let _introAbortController = null;
+
+    function setIntroLoadingUI(isLoading) {
+        const body = $('#focus-reading-body');
+        if (body) body.classList.toggle('is-intro-loading', Boolean(isLoading));
+    }
 
     function sanitizeDashes(str) {
         if (typeof str !== 'string') return '';
@@ -1028,7 +1034,10 @@
             renderDashboard('focus');
             showView('DASHBOARD');
             if (res.needs_intro && state.concept?.id) {
+                setIntroLoadingUI(true);
                 streamActiveIntro(state.concept.id);
+            } else {
+                setIntroLoadingUI(false);
             }
         } catch (err) {
             showToast(err.message || t('errors.server_down'));
@@ -1236,6 +1245,7 @@
             state.messages = res.messages || [];
             state.chips = res.chips || [];
             state.relatedConcepts = res.related_concepts || [];
+            setIntroLoadingUI(Boolean(res.needs_intro));
             renderDashboard('focus');
             if (res.needs_intro && state.concept?.id) {
                 streamActiveIntro(state.concept.id);
@@ -1246,8 +1256,14 @@
     }
 
     async function leaveActiveFocus() {
+        if (_introAbortController) {
+            try { _introAbortController.abort(); } catch (_) {}
+            _introAbortController = null;
+        }
+        setIntroLoadingUI(false);
         const leavingId = state.concept?.id;
         state.isStreaming = false;
+        setRabbitHoleBusy(false);
         state.concept = null;
         state.prompt = null;
         state.messages = [];
@@ -1867,8 +1883,17 @@
             }
         }
 
-        // 4. Contextual 1-tap follow-up chips
+        // 4. Contextual 1-tap follow-up chips & subtle divider visibility
         renderRabbitHoleChips(state.chips || []);
+        updateRabbitHoleDividerVisibility();
+    }
+
+    function updateRabbitHoleDividerVisibility() {
+        const divider = document.querySelector('#rabbit-hole-section .rh-section-divider');
+        if (!divider) return;
+        const hasMsgs = (state.messages || []).length > 0;
+        const hasChips = (state.chips || []).filter(Boolean).length > 0 && !state.isStreaming;
+        divider.hidden = !(hasMsgs || hasChips);
     }
 
     function buildRabbitHoleMsgEl(role, content, streaming = false) {
@@ -1917,10 +1942,17 @@
     }
 
     async function streamActiveIntro(conceptId) {
-        if (!conceptId || state.isStreaming) return;
+        if (!conceptId) return;
         const modelEl = $('#focus-concept-model');
         if (!modelEl) return;
 
+        if (_introAbortController) {
+            try { _introAbortController.abort(); } catch (_) {}
+        }
+        const controller = new AbortController();
+        _introAbortController = controller;
+
+        setIntroLoadingUI(true);
         setRabbitHoleBusy(true);
         modelEl.innerHTML = thinkingIndicatorHtml();
 
@@ -1931,6 +1963,7 @@
             const token = localStorage.getItem('curiosity_token');
             const res = await fetch(`/api/topics/${conceptId}/intro/stream`, {
                 method: 'POST',
+                signal: controller.signal,
                 headers: {
                     'Accept': 'text/event-stream',
                     ...(token ? { 'Authorization': `Bearer ${token}` } : {})
@@ -1949,6 +1982,7 @@
             while (true) {
                 const { value, done } = await reader.read();
                 if (done) break;
+                if (controller.signal.aborted || state.concept?.id !== conceptId) return;
                 sseBuf += decoder.decode(value, { stream: true });
 
                 const frames = sseBuf.split('\n\n');
@@ -1985,15 +2019,24 @@
                 }
             }
 
+            if (controller.signal.aborted || state.concept?.id !== conceptId) return;
             modelEl.innerHTML = renderMarkdown(acc || state.concept?.summary || '');
             state.chips = finalChips;
             state.isStreaming = false;
-            renderRabbitHoleChips(finalChips);
+            setIntroLoadingUI(false);
+            renderRabbitHole();
         } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            if (state.concept?.id !== conceptId) return;
             modelEl.innerHTML = renderMarkdown(state.concept?.summary || '');
+            setIntroLoadingUI(false);
             showToast(err.message || t('errors.server_down'));
         } finally {
-            setRabbitHoleBusy(false);
+            if (_introAbortController === controller) {
+                _introAbortController = null;
+                setRabbitHoleBusy(false);
+                updateRabbitHoleDividerVisibility();
+            }
         }
     }
 
@@ -2016,6 +2059,7 @@
             });
             chipsEl.appendChild(btn);
         });
+        updateRabbitHoleDividerVisibility();
     }
 
     function setRabbitHoleBusy(busy) {
@@ -2163,8 +2207,12 @@
             state.messages = res.messages || [];
             state.chips = res.chips || [];
             state.relatedConcepts = res.related_concepts || [];
+            setIntroLoadingUI(Boolean(res.needs_intro));
             renderDashboard('focus');
             showView('DASHBOARD');
+            if (res.needs_intro && state.concept?.id) {
+                streamActiveIntro(state.concept.id);
+            }
         } catch (err) {
             showToast(err.message || t('errors.server_down'));
         } finally {
@@ -2397,6 +2445,7 @@
                 }
             } else {
                 if (data.state === 'CONCEPT_ACTIVE') {
+                    setIntroLoadingUI(Boolean(data.needs_intro));
                     renderDashboard('focus');
                     showView('DASHBOARD');
                     if (data.needs_intro && state.concept?.id) {
@@ -2899,6 +2948,7 @@
                 state.relatedConcepts = res.related_concepts || [];
                 state.coldStartActive = false;
                 if (input) input.value = '';
+                setIntroLoadingUI(Boolean(res.needs_intro));
                 renderDashboard('focus');
                 showView('DASHBOARD');
                 if (res.needs_intro && state.concept?.id) {

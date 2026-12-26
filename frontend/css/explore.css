@@ -439,6 +439,18 @@
     font-size: 0.86rem;
 }
 
+/* Hide secondary Focus chrome (taste bar, related strip, Rabbit Hole) until opening essay finishes streaming */
+.focus-reading-body.is-intro-loading .focus-taste-bar,
+.focus-reading-body.is-intro-loading .rabbit-hole-section,
+.focus-reading-body.is-intro-loading .focus-related-strip {
+    display: none !important;
+}
+
+.focus-reading-body:not(.is-intro-loading) .focus-taste-bar,
+.focus-reading-body:not(.is-intro-loading) .rabbit-hole-section {
+    animation: fadeIn 0.25s var(--ease-out);
+}
+
 /* Focus Lightweight Taste Feedback Row */
 .focus-taste-bar {
     display: flex;
