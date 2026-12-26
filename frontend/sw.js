@@ -1,6 +1,6 @@
 /* CuriosityEngine Service Worker - Fast PWA Startup & Static Asset Caching */
 
-const CACHE_NAME = 'curiosity-engine-static-v11';
+const CACHE_NAME = 'curiosity-engine-static-v12';
 
 const PRECACHE_ASSETS = [
     '/',
@@ -12,7 +12,7 @@ const PRECACHE_ASSETS = [
     '/css/onboarding.css?v=4',
     '/css/dashboard.css?v=3',
     '/css/focus.css?v=16',
-    '/css/explore.css?v=9',
+    '/css/explore.css?v=10',
     '/css/mobile.css?v=8',
     '/js/router.js?v=3',
     '/app.js?v=27',

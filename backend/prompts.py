@@ -51,37 +51,34 @@ def _get_grounding_instruction(level: str, language: str = "en") -> str:
     if language == "pl":
         if level == "ground_zero":
             return (
-                "STYL TŁUMACZENIA (Metoda Feynmana - mądry temat, banalnie proste tłumaczenie): "
-                "Wybieraj ambitne, fascynujące idee (NIE szkolne banały), ale tłumacz je KRYSTALICZNIE PROSTO, jak przy kawie ze znajomym! "
-                "Zawsze zaczynaj od namacalnego obrazu z życia codziennego. Zero hermetycznego żargonu, zero nadętych definicji, krótkie i lekkie zdania. "
-                "Jeśli musisz użyć trudniejszego słowa, od razu wyjaśnij je prostym porównaniem."
+                "POZIOM NAUKI (Podstawowy / Intuicyjny): Tłumacz prosto, naturalnie i przystępnie, bez zakładania specjalistycznej wiedzy. "
+                "Używaj codziennych porównań i tłumacz trudniejsze pojęcia od razu w biegu, ale zachowaj pełną inteligencję i szacunek do czytelnika."
             )
         elif level == "deep":
             return (
-                "STYL TŁUMACZENIA (Głęboko, ale jasno): Wchodź w realne mechanizmy pod maską, zasady działania i konkretne kompromisy, "
-                "ale pisz klarownie, obrazowo i po ludzku - bez akademickiego bełkotu."
+                "POZIOM NAUKI (Zaawansowany / Akademicki): Pisz na solidnym poziomie uniwersyteckim / inżynierskim - ścisłe mechanizmy, "
+                "formalna precyzja, konkretne zależności, ograniczenia i niuanse, bez spłycania."
             )
         else:
             return (
-                "STYL TŁUMACZENIA (Jasno i konkretnie): Tłumacz jak to naprawdę działa pod maską, używając żywych, codziennych porównań "
-                "i prostego języka. Mądry mechanizm bez akademickiej waty i ciężkiego żargonu."
+                "POZIOM NAUKI (Średni / Builder): Naturalny balans między jasną intuicją a realnym mechanizmem pod maską. "
+                "Konkretnie, merytorycznie i po ludzku - jak świetna rozmowa z kimś, kto naprawdę rozumie temat."
             )
     else:
         if level == "ground_zero":
             return (
-                "EXPLANATION STYLE (Feynman Method - fascinating topic, effortlessly simple explanation): "
-                "Pick genuinely smart, mind-expanding ideas (NEVER childish trivia), but explain them with CRYSTAL CLARITY like a brilliant friend over coffee! "
-                "Start with a vivid everyday mental picture. Zero dense jargon, short readable sentences. If a technical term appears, translate it immediately into plain English."
+                "LEARNING LEVEL (Beginner / Intuitive): Explain clearly and naturally with zero assumed prerequisites. "
+                "Use relatable examples and translate technical terms on the fly, while keeping the ideas genuinely smart."
             )
         elif level == "deep":
             return (
-                "EXPLANATION STYLE (Deep yet crystal clear): Unpack real under-the-hood mechanics, first principles, and tradeoffs, "
-                "while keeping the prose lucid, vivid, and human - never dense academic boilerplate."
+                "LEARNING LEVEL (Advanced / University): Write with genuine university/engineering rigor - precise mechanisms, "
+                "first-principles logic, formal nuances, and tradeoffs without watering anything down."
             )
         else:
             return (
-                "EXPLANATION STYLE (Clear and concrete): Show how things actually work under the hood using vivid everyday analogies "
-                "and plain language. Real insight with zero academic bloat."
+                "LEARNING LEVEL (Intermediate / Builder): A natural balance between crisp intuition and how things actually work under the hood. "
+                "Substantive, clear, and conversational."
             )
 
 
@@ -723,9 +720,9 @@ def build_intro_stream_messages(
     if related_concepts:
         rel_str = ", ".join(r["title"] for r in related_concepts[:3])
         ctx_parts.append(
-            f"Pojęcia już obecne w wiedzy użytkownika (używaj ich naturalnie w zdaniu jeśli pasują, BEZ pisania 'pewnie już poznałeś' ani 'jak już wiesz'): {rel_str}"
+            f"Kontekst wiedzy czytelnika (możesz używać tych pojęć jak oczywistego tła, ale ABSOLUTNIE NIGDY nie pisz 'które już badałeś', 'jak już wiesz' ani nie wspominaj o historii rozmów): {rel_str}"
             if lang == "pl" else
-            f"Concepts already in the user's knowledge graph (use naturally if relevant, NEVER say 'as you already learned'): {rel_str}"
+            f"Reader's background familiarity (treat naturally as shared context, NEVER say 'which you already studied' or mention past sessions): {rel_str}"
         )
 
     user_tpl = _get(prompts, "intro_stream", "user", default="")
@@ -777,9 +774,9 @@ def build_rabbit_hole_chat_messages(
             for r in related_concepts[:3]
         ]
         rel_header = (
-            "POJĘCIA Z KONSTELACJI UŻYTKOWNIKA (wplataj naturalnie w zdania jeśli pasują - ZAKAZ pisania 'pewnie już znasz' ani 'pamiętasz jak rozmawialiśmy'):"
+            "TŁO WIEDZY CZYTELNIKA (używaj naturalnie tylko jeśli pasuje - ZAKAZ wspominania, że czytelnik już to badał/znał):"
             if lang == "pl" else
-            "CONCEPTS ALREADY IN USER'S CONSTELLATION (weave naturally when illuminating - NEVER say 'as you already know'):"
+            "READER'S BACKGROUND CONTEXT (use naturally only if relevant - NEVER mention that they studied/explored it before):"
         )
         ctx_blocks.append(rel_header + "\n" + "\n".join(rel_lines))
 

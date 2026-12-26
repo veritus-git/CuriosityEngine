@@ -529,7 +529,7 @@
     margin-right: 0.35rem;
 }
 
-/* --- Inline Clickable Purple Concept Links ([[Concept]]) --- */
+/* --- Inline Clickable Concept Links (Adapts seamlessly to active UI theme color!) --- */
 .inline-concept-link {
     display: inline;
     appearance: none;
@@ -539,9 +539,9 @@
     margin: 0;
     font: inherit;
     font-weight: 500;
-    color: #c084fc;
+    color: var(--vector-accent-light, #818cf8);
     text-decoration: underline;
-    text-decoration-color: rgba(192, 132, 252, 0.55);
+    text-decoration-color: var(--vector-accent-glow, rgba(129, 140, 248, 0.5));
     text-underline-offset: 3px;
     text-decoration-thickness: 1.5px;
     cursor: pointer;
@@ -553,12 +553,12 @@
 
 .inline-concept-link:hover,
 .inline-concept-link:active {
-    color: #e9d5ff;
-    background: rgba(192, 132, 252, 0.16);
-    text-decoration-color: #e9d5ff;
+    color: #ffffff;
+    background: var(--vector-accent-subtle, rgba(129, 140, 248, 0.16));
+    text-decoration-color: var(--vector-accent-light, #818cf8);
 }
 
-/* --- Branch Return Breadcrumb Pill --- */
+/* --- Branch Return Breadcrumb Pill (Matches active UI theme) --- */
 .focus-branch-return {
     display: inline-flex;
     align-items: center;
@@ -568,9 +568,9 @@
     margin: 0 0 0.55rem 0;
     padding: 0.42rem 0.85rem;
     border-radius: 999px;
-    background: rgba(192, 132, 252, 0.1);
-    border: 1px solid rgba(192, 132, 252, 0.28);
-    color: #d8b4fe;
+    background: var(--vector-accent-subtle, rgba(99, 102, 241, 0.12));
+    border: 1px solid var(--vector-accent-glow, rgba(99, 102, 241, 0.35));
+    color: var(--vector-accent-light, #818cf8);
     font-family: var(--font-sans);
     font-size: 0.8rem;
     font-weight: 500;
@@ -583,13 +583,13 @@
 }
 
 .focus-branch-return:hover {
-    background: rgba(192, 132, 252, 0.18);
-    border-color: rgba(192, 132, 252, 0.48);
+    background: var(--vector-accent-glow, rgba(99, 102, 241, 0.25));
+    border-color: var(--vector-accent-light, #818cf8);
     color: #ffffff;
 }
 
 .focus-branch-return__prefix {
-    color: rgba(216, 180, 254, 0.72);
+    opacity: 0.78;
     flex-shrink: 0;
 }
 
@@ -649,25 +649,40 @@
 
 .math-display-block {
     margin: 0.65rem 0;
-    padding: 0.85rem 1rem;
+    padding: 1rem 1.1rem;
     background: rgba(255, 255, 255, 0.025);
     border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 14px;
     overflow-x: auto;
+    overflow-y: visible;
     text-align: center;
     color: #f1f0f7;
 }
 
 .katex {
-    font-size: 1.04em !important;
+    font-size: 1.02em !important;
+    line-height: 1.35 !important;
     color: #f1f0f7;
+    padding: 0 2px;
+    overflow: visible !important;
+}
+
+.katex-html {
+    overflow: visible !important;
+}
+
+.katex-display {
+    margin: 0 !important;
+    overflow-x: auto;
+    overflow-y: visible !important;
+    padding: 0.15rem 0;
 }
 
 .math-fallback {
     font-family: var(--font-mono);
     font-size: 0.9em;
-    color: #c4b5fd;
-    background: rgba(192, 132, 252, 0.1);
+    color: var(--vector-accent-light, #818cf8);
+    background: var(--vector-accent-subtle, rgba(99, 102, 241, 0.12));
     padding: 0.1rem 0.35rem;
     border-radius: 5px;
 }
