@@ -939,6 +939,25 @@
     font-weight: 600;
 }
 
+.rh-msg--assistant .rh-msg__bubble .article-h2,
+.rh-msg--assistant .rh-msg__bubble .article-h3 {
+    font-size: 1.08rem;
+    font-weight: 700;
+    color: #ffffff;
+    margin: 0.75rem 0 0.1rem 0;
+    letter-spacing: -0.018em;
+    line-height: 1.35;
+}
+
+.rh-msg--assistant .rh-msg__bubble .article-quote {
+    margin: 0.35rem 0;
+    padding: 0.72rem 1rem;
+    border-left: 2px solid var(--vector-accent-light, #818cf8);
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 0 12px 12px 0;
+    color: #d0cfe0;
+}
+
 .rh-msg--assistant .rh-msg__bubble ul,
 .rh-msg--assistant .rh-msg__bubble ol {
     padding-left: 1.35rem;
@@ -949,11 +968,12 @@
 }
 
 .rh-msg--assistant .rh-msg__bubble code {
-    background: rgba(255, 255, 255, 0.08);
-    padding: 0.12rem 0.38rem;
-    border-radius: 4px;
+    background: var(--vector-accent-subtle, rgba(255, 255, 255, 0.08));
+    color: var(--vector-accent-light, #e5e5f0);
+    padding: 0.12rem 0.4rem;
+    border-radius: 5px;
     font-family: var(--font-mono);
-    font-size: 0.88em;
+    font-size: 0.86em;
 }
 
 .rh-msg__footer {
