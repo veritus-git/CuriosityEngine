@@ -327,10 +327,10 @@
         'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity',
         'fill-opacity', 'stroke-opacity', 'd', 'x', 'y', 'x1', 'y1', 'x2', 'y2',
         'cx', 'cy', 'r', 'rx', 'ry', 'points', 'transform', 'font-size',
-        'font-weight', 'font-family', 'text-anchor', 'dominant-baseline',
+        'font-weight', 'font-family', 'text-anchor', 'dominant-baseline', 'letter-spacing',
         'dx', 'dy', 'id', 'offset', 'stop-color', 'stop-opacity',
         'markerwidth', 'markerheight', 'refx', 'refy', 'orient', 'marker-end',
-        'marker-start', 'xmlns'
+        'marker-start', 'xmlns', 'preserveaspectratio'
     ]);
 
     function sanitizeSvgMarkup(rawSvg) {
@@ -369,9 +369,10 @@
                 }
             }
             if (!root.getAttribute('viewBox')) {
-                root.setAttribute('viewBox', '0 0 360 180');
+                root.setAttribute('viewBox', '0 0 380 200');
             }
             root.setAttribute('width', '100%');
+            root.setAttribute('preserveAspectRatio', 'xMidYMid meet');
             root.removeAttribute('height');
             root.setAttribute('role', 'img');
             cleanNode(root);
@@ -574,10 +575,14 @@
             return putInline(renderMathFormula(unescaped, false));
         });
 
-        // 3. Clickable inline purple concept links [[Canonical Title]] or [[Canonical Title|Display]]
+        // 3. Clickable inline concept links [[Canonical Title]] or [[Canonical Title|Display]] (skip self-links)
+        const currentTitleLower = (state.concept?.title || '').trim().toLowerCase();
         s = s.replace(/\[\[([^\]|]{2,90})(?:\|([^\]]{1,90}))?\]\]/g, (_, target, display) => {
             const cleanTarget = target.trim();
             const cleanDisplay = (display || target).trim();
+            if (currentTitleLower && cleanTarget.toLowerCase() === currentTitleLower) {
+                return putInline(`<strong>${cleanDisplay}</strong>`);
+            }
             const attrTarget = cleanTarget.replace(/"/g, '&quot;');
             return putInline(
                 `<button type="button" class="inline-concept-link" data-concept-target="${attrTarget}">${cleanDisplay}</button>`
