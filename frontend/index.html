@@ -7,7 +7,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta name="description" content="CuriosityEngine — Associative Knowledge & Curiosity Engine">
+    <meta name="description" content="CuriosityEngine - Associative Knowledge & Curiosity Engine">
     <meta name="theme-color" content="#07070c">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Curiosity">
@@ -24,15 +24,15 @@
 
     <link rel="icon" type="image/png" href="/assets/icon-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
-    <link rel="stylesheet" href="/css/base.css?v=11">
+    <link rel="stylesheet" href="/css/base.css?v=12">
     <link rel="stylesheet" href="/css/components.css?v=8">
-    <link rel="stylesheet" href="/css/landing.css?v=4">
+    <link rel="stylesheet" href="/css/landing.css?v=5">
     <link rel="stylesheet" href="/css/auth.css?v=3">
     <link rel="stylesheet" href="/css/onboarding.css?v=4">
     <link rel="stylesheet" href="/css/dashboard.css?v=3">
-    <link rel="stylesheet" href="/css/focus.css?v=15">
-    <link rel="stylesheet" href="/css/explore.css?v=4">
-    <link rel="stylesheet" href="/css/mobile.css?v=6">
+    <link rel="stylesheet" href="/css/focus.css?v=16">
+    <link rel="stylesheet" href="/css/explore.css?v=5">
+    <link rel="stylesheet" href="/css/mobile.css?v=7">
 </head>
 
 <body>
@@ -195,6 +195,7 @@
             <!-- 2. AUTH MODAL (LOGIN / REGISTER / FIRST ADMIN SETUP) -->
             <div class="auth-modal-backdrop" id="auth-modal-backdrop" hidden>
                 <div class="auth-card">
+                    <div class="sheet-grabber" aria-hidden="true"></div>
                     <button type="button" class="modal-close auth-modal-close" id="btn-close-auth-modal"
                         aria-label="Close">&times;</button>
                     <div class="auth-hero">
@@ -787,18 +788,14 @@
                     <div class="dashboard-stage dashboard-stage--focus" id="dashboard-stage-focus" hidden>
                         <div class="focus-cockpit">
 
-                            <!-- Destination Article Content (Scrolls cleanly) -->
+                            <!-- Editorial Article Content (Scrolls cleanly) -->
                             <div class="focus-article-wrap">
-                                <!-- Cinematic Breathing Mobile Cover Hero (60 FPS GPU transform on scroll) -->
-                                <div class="focus-cover-hero" id="focus-cover-hero">
-                                    <span class="focus-cover-domain" id="focus-inline-domain"></span>
-                                    <h1 class="focus-cover-title" id="focus-inline-title"></h1>
-                                    <p class="focus-cover-hook" id="focus-inline-hook"></p>
-                                    <button type="button" class="focus-cover-cue" id="btn-focus-cover-scroll">
-                                        <span data-i18n="focus_card.scroll_to_read"></span>
-                                        <span class="focus-cover-cue__arrow" aria-hidden="true">↓</span>
-                                    </button>
-                                </div>
+                                <!-- Clean Editorial Header (Starts immediately above the fold, zero empty void) -->
+                                <header class="focus-editorial-header" id="focus-cover-hero">
+                                    <span class="focus-editorial-domain" id="focus-inline-domain"></span>
+                                    <h1 class="focus-editorial-title" id="focus-inline-title"></h1>
+                                    <p class="focus-editorial-hook" id="focus-inline-hook"></p>
+                                </header>
 
                                 <div class="focus-reading-body" id="focus-reading-body">
                                     <!-- Semantic RAG Related Concepts Strip -->
@@ -813,31 +810,23 @@
                                         <p class="focus-essence-card__text" id="focus-essence-text"></p>
                                     </div>
 
-                                    <!-- Borderless Fluid Markdown Document (Initial Short Hook — Streams Live!) -->
+                                    <!-- Editorial Micro-Essay Document (Streams Live!) -->
                                     <article class="focus-article" id="focus-concept-model"></article>
 
                                     <!-- Built-in Interactive Rabbit-Hole Exploration Thread -->
                                     <section class="rabbit-hole-section" id="rabbit-hole-section" aria-label="Rabbit Hole Exploration">
+                                        <div class="rh-section-divider">
+                                            <span class="rh-section-divider__label" data-i18n="chat.section_title"></span>
+                                        </div>
                                         <div class="rh-thread" id="rabbit-hole-thread"></div>
 
                                         <div class="rh-controls-wrap">
-                                            <!-- Dynamic 1-Tap AI Follow-Up Chips (3 short hooks, fade in cleanly) -->
+                                            <!-- Dynamic 1-Tap AI Follow-Up Chips (Always cleanly above composer) -->
                                             <div class="rh-chips-row" id="rabbit-hole-chips"></div>
-
-                                            <!-- Minimalist Pill Composer -->
-                                            <div class="rh-composer-dock">
-                                                <form class="rh-composer" id="rabbit-hole-form">
-                                                    <input type="text" class="rh-composer__input" id="rabbit-hole-input"
-                                                        autocomplete="off" data-i18n-placeholder="chat.input_placeholder">
-                                                    <button type="submit" class="rh-composer__send" id="btn-rabbit-hole-send">
-                                                        <span class="btn__text" data-i18n="chat.send_btn"></span>
-                                                        <span class="btn__loader" aria-hidden="true"></span>
-                                                    </button>
-                                                </form>
-                                            </div>
                                         </div>
                                     </section>
                                 </div>
+                            </div>
 
                             <!-- Fluid Session Action Dock -->
                             <div class="focus-dock-actions">
@@ -943,45 +932,52 @@
 
         </main>
 
-        <!-- Quick Spark Modal / Drawer -->
+        <!-- Quick Spark Modal / Native Sheet -->
         <div class="modal-backdrop" id="spark-modal-backdrop" hidden>
             <div class="modal-drawer">
+                <div class="sheet-grabber" aria-hidden="true"></div>
                 <div class="modal-header">
                     <h2 class="modal-title" data-i18n="spark_box.title"></h2>
-                    <button class="modal-close" id="btn-close-spark-modal">&times;</button>
+                    <button type="button" class="modal-close" id="btn-close-spark-modal" aria-label="Close">&times;</button>
                 </div>
                 <p class="modal-subtitle" data-i18n="spark_box.subtitle"></p>
-                <div class="input-group">
-                    <input type="text" class="input" id="input-spark-text"
+                <div class="spark-compose-row">
+                    <input type="text" class="input spark-compose-input" id="input-spark-text"
                         data-i18n-placeholder="spark_box.input_placeholder">
-                    <button class="btn btn--primary" id="btn-submit-spark" data-i18n="spark_box.add_btn"></button>
+                    <button type="button" class="btn btn--primary spark-compose-btn" id="btn-submit-spark" data-i18n="spark_box.add_btn"></button>
                 </div>
                 <div class="sparks-list" id="sparks-inbox-list"></div>
             </div>
         </div>
 
-        <!-- Multi-Concept Complete Session Modal -->
+        <!-- Multi-Concept Complete Session Modal / Native Sheet -->
         <div class="modal-backdrop" id="complete-modal-backdrop" hidden>
             <div class="modal-card">
+                <div class="sheet-grabber" aria-hidden="true"></div>
                 <div class="modal-header">
                     <h2 class="modal-title" data-i18n="complete_modal.title"></h2>
-                    <button class="modal-close" id="btn-close-complete-modal">&times;</button>
+                    <button type="button" class="modal-close" id="btn-close-complete-modal" aria-label="Close">&times;</button>
                 </div>
                 <p class="modal-subtitle" id="complete-modal-subtitle"></p>
-                <p class="field__hint" data-i18n="chat.finish_auto_hint" style="margin-top:-0.5rem;"></p>
+                <p class="field__hint" data-i18n="chat.finish_auto_hint"></p>
                 <form id="complete-session-form" class="modal-form">
-                    <div class="field">
-                        <label class="field__label" for="input-coexplored"
-                            data-i18n="complete_modal.co_explored_label"></label>
-                        <textarea class="textarea" id="input-coexplored" rows="3"
-                            data-i18n-placeholder="complete_modal.co_explored_placeholder"></textarea>
-                        <span class="field__hint" data-i18n="complete_modal.co_explored_hint"></span>
-                    </div>
-                    <div class="field">
-                        <label class="field__label" for="input-notes" data-i18n="complete_modal.notes_label"></label>
-                        <input type="text" class="input" id="input-notes"
-                            data-i18n-placeholder="complete_modal.notes_placeholder">
-                    </div>
+                    <details class="sheet-optional-details">
+                        <summary class="sheet-optional-summary" data-i18n="complete_modal.optional_toggle"></summary>
+                        <div class="sheet-optional-body">
+                            <div class="field">
+                                <label class="field__label" for="input-coexplored"
+                                    data-i18n="complete_modal.co_explored_label"></label>
+                                <textarea class="textarea" id="input-coexplored" rows="2"
+                                    data-i18n-placeholder="complete_modal.co_explored_placeholder"></textarea>
+                                <span class="field__hint" data-i18n="complete_modal.co_explored_hint"></span>
+                            </div>
+                            <div class="field">
+                                <label class="field__label" for="input-notes" data-i18n="complete_modal.notes_label"></label>
+                                <input type="text" class="input" id="input-notes"
+                                    data-i18n-placeholder="complete_modal.notes_placeholder">
+                            </div>
+                        </div>
+                    </details>
                     <div class="modal-actions">
                         <button type="button" class="btn btn--ghost" id="btn-cancel-complete"
                             data-i18n="complete_modal.cancel_btn"></button>
@@ -997,6 +993,7 @@
         <!-- Inkursja (World Collision) Modal -->
         <div class="modal-backdrop" id="incursion-modal-backdrop" hidden>
             <div class="modal-card modal-card--incursion">
+                <div class="sheet-grabber" aria-hidden="true"></div>
                 <div class="modal-header">
                     <span class="incursion-badge" data-i18n="incursion.badge"></span>
                     <button type="button" class="modal-close" id="btn-close-incursion-modal" aria-label="Close">&times;</button>
@@ -1023,7 +1020,7 @@
                     </div>
                     <div class="modal-actions">
                         <button type="button" class="btn btn--ghost" id="btn-incursion-random" data-i18n="incursion.random_btn"></button>
-                        <button type="submit" class="btn btn--incursion" id="btn-incursion-submit">
+                        <button type="submit" class="btn btn--primary" id="btn-incursion-submit">
                             <span class="btn__text" data-i18n="incursion.collide_btn"></span>
                             <span class="btn__loader" aria-hidden="true"></span>
                         </button>
@@ -1035,6 +1032,7 @@
         <!-- Paradoks (Break Intuition) Modal -->
         <div class="modal-backdrop" id="paradox-modal-backdrop" hidden>
             <div class="modal-card modal-card--paradox">
+                <div class="sheet-grabber" aria-hidden="true"></div>
                 <div class="modal-header">
                     <span class="paradox-badge" data-i18n="paradox.badge"></span>
                     <button type="button" class="modal-close" id="btn-close-paradox-modal" aria-label="Close">&times;</button>
@@ -1062,48 +1060,62 @@
             </div>
         </div>
 
-        <!-- Native Mobile Bottom Tab Bar (Shown on <= 768px when authenticated) -->
+        <!-- Dedicated Non-Overlapping Focus Chat Composer Dock (Visible ONLY during Focus) -->
+        <div class="rh-composer-dock" id="rh-composer-dock">
+            <form class="rh-composer" id="rabbit-hole-form">
+                <input type="text" class="rh-composer__input" id="rabbit-hole-input"
+                    autocomplete="off" data-i18n-placeholder="chat.input_placeholder">
+                <button type="submit" class="rh-composer__send" id="btn-rabbit-hole-send">
+                    <span class="btn__text" data-i18n="chat.send_btn"></span>
+                    <span class="btn__loader" aria-hidden="true"></span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Native iOS Floating Capsule Bottom Tab Bar (Shown on <= 768px when authenticated) -->
         <nav class="mobile-bottom-nav" id="mobile-bottom-nav" hidden aria-label="Mobile Navigation">
-            <button type="button" class="mobile-nav-item" id="btn-mobile-nav-dashboard" data-mobile-view="DASHBOARD">
-                <span class="mobile-nav-item__icon" aria-hidden="true">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
-                    </svg>
-                </span>
-                <span class="mobile-nav-item__label" data-i18n="nav.compass"></span>
-            </button>
-            <button type="button" class="mobile-nav-item" id="btn-mobile-nav-sparks">
-                <span class="mobile-nav-item__icon" aria-hidden="true">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                    </svg>
-                    <span class="mobile-nav-badge" id="mobile-nav-sparks-badge" hidden>0</span>
-                </span>
-                <span class="mobile-nav-item__label" id="mobile-nav-sparks-label" data-i18n="nav.sparks"></span>
-            </button>
-            <button type="button" class="mobile-nav-item" id="btn-mobile-nav-constellation" data-mobile-view="CONSTELLATION">
-                <span class="mobile-nav-item__icon" aria-hidden="true">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="6" cy="6" r="3"></circle>
-                        <circle cx="18" cy="6" r="3"></circle>
-                        <circle cx="12" cy="18" r="3"></circle>
-                        <line x1="8.5" y1="7.5" x2="10.5" y2="15.5"></line>
-                        <line x1="15.5" y1="7.5" x2="13.5" y2="15.5"></line>
-                        <line x1="9" y1="6" x2="15" y2="6"></line>
-                    </svg>
-                </span>
-                <span class="mobile-nav-item__label" data-i18n="nav.constellation"></span>
-            </button>
-            <button type="button" class="mobile-nav-item" id="btn-mobile-nav-history" data-mobile-view="HISTORY">
-                <span class="mobile-nav-item__icon" aria-hidden="true">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <polyline points="12 6 12 12 16 14"></polyline>
-                    </svg>
-                </span>
-                <span class="mobile-nav-item__label" data-i18n="nav.history"></span>
-            </button>
+            <div class="mobile-bottom-nav__pill">
+                <button type="button" class="mobile-nav-item" id="btn-mobile-nav-dashboard" data-mobile-view="DASHBOARD">
+                    <span class="mobile-nav-item__icon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+                        </svg>
+                    </span>
+                    <span class="mobile-nav-item__label" data-i18n="nav.compass"></span>
+                </button>
+                <button type="button" class="mobile-nav-item" id="btn-mobile-nav-sparks">
+                    <span class="mobile-nav-item__icon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                        </svg>
+                        <span class="mobile-nav-badge" id="mobile-nav-sparks-badge" hidden>0</span>
+                    </span>
+                    <span class="mobile-nav-item__label" id="mobile-nav-sparks-label" data-i18n="nav.sparks"></span>
+                </button>
+                <button type="button" class="mobile-nav-item" id="btn-mobile-nav-constellation" data-mobile-view="CONSTELLATION">
+                    <span class="mobile-nav-item__icon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="6" cy="6" r="3"></circle>
+                            <circle cx="18" cy="6" r="3"></circle>
+                            <circle cx="12" cy="18" r="3"></circle>
+                            <line x1="8.5" y1="7.5" x2="10.5" y2="15.5"></line>
+                            <line x1="15.5" y1="7.5" x2="13.5" y2="15.5"></line>
+                            <line x1="9" y1="6" x2="15" y2="6"></line>
+                        </svg>
+                    </span>
+                    <span class="mobile-nav-item__label" data-i18n="nav.constellation"></span>
+                </button>
+                <button type="button" class="mobile-nav-item" id="btn-mobile-nav-history" data-mobile-view="HISTORY">
+                    <span class="mobile-nav-item__icon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polyline points="12 6 12 12 16 14"></polyline>
+                        </svg>
+                    </span>
+                    <span class="mobile-nav-item__label" data-i18n="nav.history"></span>
+                </button>
+            </div>
         </nav>
 
         <!-- Floating Quick Spark Trigger Button (Mobile & Desktop) -->
@@ -1129,9 +1141,11 @@
             <span class="toast__icon">✓</span>
             <p class="toast__text" id="toast-text"></p>
         </div>
-        <!-- Application Scripts -->
+    </div>
+
+    <!-- Application Scripts -->
     <script src="/js/router.js?v=3"></script>
-    <script src="/app.js?v=21"></script>
+    <script src="/app.js?v=22"></script>
 </body>
 
 </html>

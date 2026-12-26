@@ -1,5 +1,5 @@
 """
-CuriosityEngine — Prompt Templates & Loader.
+CuriosityEngine - Prompt Templates & Loader.
 All text, templates, and system prompts are loaded dynamically from i18n/{lang}/prompts.json.
 Zero hardcoded language strings in Python code.
 """
@@ -50,18 +50,26 @@ def _get_grounding_instruction(level: str, language: str = "en") -> str:
     level = level or "builder"
     if language == "pl":
         if level == "ground_zero":
-            return "POZIOM INTUICJI (Zupełny Laik / Klocki LEGO): Tłumacz od zera prostym, plastycznym językiem. Używaj wyłącznie intuicyjnych analogii z życia codziennego i fizycznego świata. Całkowicie eliminuj hermetyczny żargon."
+            return (
+                "POZIOM TŁUMACZENIA (Intuicja bez zbędnego żargonu): Tłumacz przystępnie, obrazowo i od fundamentów, "
+                "ale NIGDY nie traktuj użytkownika jak dziecka i NIE wybieraj banalnych szkolnych ciekawostek! "
+                "Użytkownik jest inteligentny i ciekawy świata - chce ambitnych, fascynujących mechanizmów wytłumaczonych jasno i konkretnie."
+            )
         elif level == "deep":
-            return "POZIOM INTUICJI (Głęboka Woda / Under The Hood): Skup się na ścisłych mechanizmach pod maską, zasadach działania pierwszych zasad i nietrywialnych zależnościach."
+            return "POZIOM TŁUMACZENIA (Głęboka Woda / Under The Hood): Skup się na ścisłych mechanizmach pod maską, pierwszych zasadach, konkretnych architekturach i nietrywialnych zależnościach."
         else:
-            return "POZIOM INTUICJI (Średniozaawansowany / Builder): Skup się na architekturze, łączeniu kropek, modelach mentalnych i powodach dlaczego dane pojęcie istnieje."
+            return "POZIOM TŁUMACZENIA (Średniozaawansowany / Builder): Skup się na tym, jak rzeczy naprawdę działają pod maską, na architekturze, kompromisach inżynieryjnych i łączeniu odległych idei."
     else:
         if level == "ground_zero":
-            return "INTUITION LEVEL (Ground Zero / LEGO Blocks): Explain from scratch with everyday tangible analogies and simple language. Avoid academic jargon entirely."
+            return (
+                "EXPLANATION LEVEL (Accessible Intuition): Explain clearly from first principles with vivid analogies and minimal jargon, "
+                "but NEVER talk down to the user or pick childish trivia! "
+                "The user is sharp and curious - they want genuinely mind-expanding mechanisms explained with crystal clarity."
+            )
         elif level == "deep":
-            return "INTUITION LEVEL (Deep Dive / Under The Hood): Focus on rigorous under-the-hood mechanisms, first-principles logic, and technical nuances."
+            return "EXPLANATION LEVEL (Deep Dive / Under The Hood): Focus on rigorous under-the-hood mechanisms, first-principles logic, real architectures, and non-trivial tradeoffs."
         else:
-            return "INTUITION LEVEL (Intermediate / Builder): Focus on system architecture, connecting dots, practical mental models, and why it exists."
+            return "EXPLANATION LEVEL (Intermediate / Builder): Focus on real under-the-hood mechanics, system architecture, tradeoffs, and connecting distant ideas."
 
 
 def _get_form_of_address_instruction(form: Optional[str], language: str = "en") -> str:
@@ -79,50 +87,49 @@ def _get_form_of_address_instruction(form: Optional[str], language: str = "en") 
 
 
 def _get_knowledge_depth_instruction(mastered_count: int, language: str = "en") -> str:
-    """Generate dynamic instruction to enforce progressive depth from foundational gateway concepts to deep specializations."""
+    """Generate dynamic instruction to keep topics intellectually sharp from day one while growing deeper over time."""
     if language == "pl":
         if mastered_count <= 3:
             return (
-                f"FAZA WIEDZY I GŁĘBOKOŚCI (Wrota i Fundamenty — {mastered_count} opanowanych pojęć): "
-                "Użytkownik dopiero zaczyna swoją podróż. KRYTYCZNE: Proponuj tematy FUNDAMENTALNE, SZEROKIE I PRZYSTĘPNE "
-                "w danej dziedzinie — stanowiące intuicyjne wrota i kluczowe modele mentalne "
-                "(np. dla Generatywnego AI: 'Jak model przewiduje następne słowo (Next-Token Prediction)' lub 'Wektory cech i embeddingi'; "
-                "dla CS: 'Bramki logiczne i sumator binarny' lub 'Kompilator vs Interpreter'; "
-                "dla Fizyki: 'Zasada zachowania pędu' lub 'Fale elektromagnetyczne'). "
-                "ZASADA ANTY-KOPIOWANIA: Powyższe przykłady to wyłącznie ilustracja stylu — NIE KOPIUJ ich dosłownie, generuj świeże i unikalne pojęcia! "
-                "BEZWZGLĘDNIE UNIKAJ na tym etapie niszowych, hyper-szczegółowych zagadnień czy formalnych teorii (np. Reguła 110, kwantyzacja NF4, formalne twierdzenia zupełności)."
+                f"FAZA EKSPLORACJI (Mocny start - {mastered_count} poznanych tematów): "
+                "Użytkownik dopiero buduje swój graf, więc pierwsze tematy MUSZĄ zrobić efekt 'wow' i mieć realną głębię intelektualną "
+                "(poziom najlepszych odcinków Veritasium, 3Blue1Brown, Quanta Magazine, Computerphile). "
+                "BEZWZGLĘDNIE UNIKAJ banalnych ciekawostek z podstawówki (typu: czemu palce marszczą się w wodzie, czemu ziewanie jest zaraźliwe, "
+                "czemu bańki są okrągłe, czemu gwiazdy mrugają, czemu nie połaskoczesz siebie, czemu jedzenie w samolocie smakuje gorzej). "
+                "Zamiast tego proponuj nieoczywiste, głębokie mechanizmy, paradoksy, ukryte zasady działania technologii, matematyki, fizyki, biologii lub umysłu, "
+                "które naprawdę zmieniają sposób patrzenia na świat. ZAWSZE generuj świeże i oryginalne zagadnienia."
             )
         elif mastered_count <= 9:
             return (
-                f"FAZA WIEDZY I GŁĘBOKOŚCI (Rozgałęzianie i Architektura — {mastered_count} opanowanych pojęć): "
-                "Użytkownik posiada bazowe fundamenty. Proponuj mechanizmy architektoniczne, łączenie kropek pomiędzy koncepcjami "
-                "oraz przejście do praktycznych struktur składowych."
+                f"FAZA EKSPLORACJI (Rozgałęzianie i Systemy - {mastered_count} poznanych tematów): "
+                "Użytkownik ma już kilka kotwic w grafie. Proponuj nieoczywiste mechanizmy pod maską, zaskakujące kompromisy projektowe, "
+                "paradoksy statystyczne/fizyczne i śmiałe połączenia między dziedzinami. Zero banałów."
             )
         else:
             return (
-                f"FAZA WIEDZY I GŁĘBOKOŚCI (Głęboka Eksploracja i Niszowe Niuanse — {mastered_count} opanowanych pojęć): "
-                "Użytkownik ma bogatą bazę wiedzy. Możesz wchodzić w zaawansowane mechanizmy pod maską, nietypowe optymalizacje "
-                "i głębokie zależności."
+                f"FAZA EKSPLORACJI (Głęboka Eksploracja i Niuanse - {mastered_count} poznanych tematów): "
+                "Użytkownik ma bogatą bazę wiedzy. Wchodź w głębokie mechanizmy pod maską, nieoczywiste teorie, subtelne pułapki i zaawansowane powiązania."
             )
     else:
         if mastered_count <= 3:
             return (
-                f"KNOWLEDGE DEPTH STAGE (Foundational Gateway Concepts — {mastered_count} mastered concepts): "
-                "The user is just starting their journey. CRITICAL: Suggest ACCESSIBLE, BROAD, AND HIGH-IMPACT "
-                "GATEWAY CONCEPTS in the domains — establishing core mental models (e.g. for AI: 'Next-Token Prediction in LLMs' "
-                "or 'Feature Vectors and Embeddings'; for CS: 'Logic Gates and Binary Adders'). "
-                "ANTI-VERBATIM RULE: Examples are for tone illustration only — do NOT copy them literally. Generate fresh concepts. "
-                "STRICTLY AVOID hyper-niche or overly specialized sub-theorems (like Rule 110 or deep formal sub-proofs) at this early stage."
+                f"EXPLORATION STAGE (High-Impact Start - {mastered_count} explored concepts): "
+                "The user is just building their graph, so early topics MUST deliver genuine intellectual 'wow' "
+                "(think Veritasium deep dives, 3Blue1Brown, Quanta Magazine, Computerphile). "
+                "STRICTLY BAN clichéd elementary-school trivia (wrinkled fingers in water, contagious yawning, round soap bubbles, twinkling stars, tickling yourself, airplane food). "
+                "Instead, propose non-obvious mechanisms, deep paradoxes, and hidden principles of tech, math, physics, biology, economics, or cognition "
+                "that genuinely shift how the user sees the world. Always synthesize fresh concepts."
             )
         elif mastered_count <= 9:
             return (
-                f"KNOWLEDGE DEPTH STAGE (Branching & Systems Architecture — {mastered_count} mastered concepts): "
-                "The user has core foundations established. Suggest architectural components, tradeoffs, and connecting dots."
+                f"EXPLORATION STAGE (Branching & Systems - {mastered_count} explored concepts): "
+                "The user has several anchors in their graph. Suggest non-obvious under-the-hood mechanisms, surprising tradeoffs, "
+                "paradoxes, and sharp cross-domain connections. Zero clichés."
             )
         else:
             return (
-                f"KNOWLEDGE DEPTH STAGE (Deep Specialization & Nuance — {mastered_count} mastered concepts): "
-                "The user has an extensive knowledge graph. Feel free to explore deep under-the-hood mechanisms and specialized nuances."
+                f"EXPLORATION STAGE (Deep Specialization & Nuance - {mastered_count} explored concepts): "
+                "The user has an extensive knowledge graph. Dive into deep under-the-hood mechanisms, edge cases, and subtle unifying principles."
             )
 
 
@@ -133,7 +140,9 @@ def build_generation_prompts(
     profile: Dict[str, Any],
     extra_context: Optional[str] = None,
     mastered_count: int = 0,
-    previously_proposed: Optional[List[Dict[str, Any]]] = None
+    previously_proposed: Optional[List[Dict[str, Any]]] = None,
+    recent_user_questions: Optional[List[Dict[str, Any]]] = None,
+    skipped_concepts: Optional[List[Dict[str, Any]]] = None,
 ) -> tuple[str, str]:
     """
     Build system and user prompts for topic generation based on the chosen vector.
@@ -154,11 +163,36 @@ def build_generation_prompts(
         lines = []
         for c in recent_concepts[:8]:
             line = f"- {c['title']} ({c.get('domain', 'general')})"
-            if c.get("summary"):
-                line += f": {c['summary'][:120]}"
+            detail = (c.get("essence") or c.get("summary") or "")[:180]
+            if detail:
+                line += f": {detail}"
             lines.append(line)
         recent_label = _get(labels, "recent_history", default="Recent knowledge nodes:")
         ctx_parts.append(f"{recent_label}\n" + "\n".join(lines))
+
+    if recent_user_questions:
+        q_lines = [
+            f"- [{q.get('concept_title', '')}] {q.get('content', '')[:160]}"
+            for q in recent_user_questions[:8]
+            if q.get("content")
+        ]
+        if q_lines:
+            q_label = (
+                "Ostatnie własne pytania użytkownika (NAJWAŻNIEJSZY sygnał realnego poziomu i zainteresowań - dopasuj poziom i ambicję tematów do tego stylu!):"
+                if lang == "pl" else
+                "Recent questions asked by the user (STRONGEST signal of real intellectual depth and taste - calibrate topic ambition to match!):"
+            )
+            ctx_parts.append(f"{q_label}\n" + "\n".join(q_lines))
+
+    if skipped_concepts:
+        sk_lines = [f"- {s['title']} ({s.get('domain', '')})" for s in skipped_concepts[:10] if s.get("title")]
+        if sk_lines:
+            sk_label = (
+                "Tematy pominięte lub porzucone (NIE zainteresowały użytkownika - unikaj podobnego stylu i banalności):"
+                if lang == "pl" else
+                "Skipped or abandoned topics (did NOT engage the user - steer away from this style/level):"
+            )
+            ctx_parts.append(f"{sk_label}\n" + "\n".join(sk_lines))
 
     if previously_proposed:
         prop_lines = [
@@ -169,9 +203,9 @@ def build_generation_prompts(
         if prop_lines:
             p_label = "Tematy proponowane w przeszłości (widziane przez użytkownika):" if lang == "pl" else "Previously proposed topics shown to the user:"
             ctx_parts.append(f"{p_label}\n" + "\n".join(prop_lines) + "\n" + (
-                "ZASADA PROPOZYCJI: Powyższe tematy były już wcześniej proponowane. NIE traktuj ich jako zakazu — możesz zaproponować dany temat ponownie, jeśli teraz świetnie pasuje do aktualnego kontekstu, ale unikaj powtarzania tego samego tematu bezpośrednio w kolejnych partiach."
+                "ZASADA PROPOZYCJI: Powyższe tematy były już wcześniej proponowane. NIE powtarzaj ich ani bardzo podobnych wariantów."
                 if lang == "pl" else
-                "PROPOSAL PRINCIPLE: The above topics were offered previously. Do not treat them as permanent bans — you may re-propose one if it now fits the learning context, but avoid repetitive duplicates back-to-back."
+                "PROPOSAL PRINCIPLE: The above topics were already offered. Do NOT repeat them or close variants."
             ))
 
     if all_titles:
@@ -223,7 +257,9 @@ def build_batch_generation_prompts(
     language: Optional[str] = None,
     inbox_sparks: Optional[List[Dict[str, Any]]] = None,
     mastered_count: int = 0,
-    previously_proposed: Optional[List[Dict[str, Any]]] = None
+    previously_proposed: Optional[List[Dict[str, Any]]] = None,
+    recent_user_questions: Optional[List[Dict[str, Any]]] = None,
+    skipped_concepts: Optional[List[Dict[str, Any]]] = None,
 ) -> tuple[str, str]:
     """
     Build prompts to generate 4 distinct topic proposals simultaneously in a single AI request:
@@ -241,24 +277,48 @@ def build_batch_generation_prompts(
 
     if recent_concepts:
         history_lines = [
-            f"- {c['title']} ({c.get('domain', 'general')}): {c.get('summary', '')}"
+            f"- {c['title']} ({c.get('domain', 'general')}): {(c.get('essence') or c.get('summary') or '')[:180]}"
             for c in recent_concepts[:8]
         ]
         h_label = _get(labels, "recent_history", default="Recently explored/mastered concepts:")
         ctx_parts.append(f"{h_label}\n" + "\n".join(history_lines))
 
+    if recent_user_questions:
+        q_lines = [
+            f"- [{q.get('concept_title', '')}] {q.get('content', '')[:160]}"
+            for q in recent_user_questions[:8]
+            if q.get("content")
+        ]
+        if q_lines:
+            q_label = (
+                "Ostatnie własne pytania użytkownika w rozmowach (KLUCZOWY sygnał jego realnej ciekawości i poziomu - kieruj się tym tonem i ambicją!):"
+                if lang == "pl" else
+                "Recent questions the user actually asked in threads (KEY signal of their real curiosity and intellectual level - calibrate to this!):"
+            )
+            ctx_parts.append(f"{q_label}\n" + "\n".join(q_lines))
+
+    if skipped_concepts:
+        sk_lines = [f"- {s['title']} ({s.get('domain', '')})" for s in skipped_concepts[:10] if s.get("title")]
+        if sk_lines:
+            sk_label = (
+                "Tematy pominięte lub porzucone (NIE zainteresowały użytkownika - zmień kierunek i podnieś poziom intrygi):"
+                if lang == "pl" else
+                "Skipped or abandoned topics (did NOT click with the user - shift direction and raise intellectual intrigue):"
+            )
+            ctx_parts.append(f"{sk_label}\n" + "\n".join(sk_lines))
+
     if previously_proposed:
         prop_lines = [
             f"- {p['title']} ({p.get('domain', 'general')})"
-            for p in previously_proposed[:10]
+            for p in previously_proposed[:12]
             if p.get("title")
         ]
         if prop_lines:
             p_label = "Tematy proponowane w przeszłości (widziane przez użytkownika):" if lang == "pl" else "Previously proposed topics shown to the user:"
             ctx_parts.append(f"{p_label}\n" + "\n".join(prop_lines) + "\n" + (
-                "ZASADA PROPOZYCJI: Powyższe tematy były już wcześniej proponowane. NIE traktuj ich jako zakazu — możesz zaproponować dany temat ponownie, jeśli teraz świetnie pasuje do aktualnego kontekstu, ale unikaj powtarzania tego samego tematu bezpośrednio w kolejnych partiach."
+                "ZASADA PROPOZYCJI: Powyższe tematy były już wcześniej proponowane. NIE powtarzaj ich ani bardzo podobnych wariantów."
                 if lang == "pl" else
-                "PROPOSAL PRINCIPLE: The above topics were offered previously. Do not treat them as permanent bans — you may re-propose one if it now fits the learning context, but avoid repetitive duplicates back-to-back."
+                "PROPOSAL PRINCIPLE: The above topics were already offered. Do NOT repeat them or close variants."
             ))
 
     if inbox_sparks:
@@ -637,9 +697,9 @@ def build_rabbit_hole_chat_messages(
             for r in related_concepts[:3]
         ]
         rel_header = (
-            "POWIĄZANE POJĘCIA Z KONSTELACJI UŻYTKOWNIKA (RAG — nawiązuj do nich naturalnie, gdy pasują):"
+            "POWIĄZANE POJĘCIA Z KONSTELACJI UŻYTKOWNIKA (RAG - nawiązuj do nich naturalnie, gdy pasują):"
             if lang == "pl" else
-            "RELATED CONCEPTS FROM USER'S CONSTELLATION (RAG — reference naturally when illuminating):"
+            "RELATED CONCEPTS FROM USER'S CONSTELLATION (RAG - reference naturally when illuminating):"
         )
         ctx_blocks.append(rel_header + "\n" + "\n".join(rel_lines))
 

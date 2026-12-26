@@ -1,5 +1,5 @@
 /* ============================================
-   CuriosityEngine — Zen Dashboard Design System
+   CuriosityEngine - Zen Dashboard Design System
    ============================================ */
 
 :root {
@@ -316,7 +316,7 @@ textarea,
         top: 0;
         left: 0;
         right: 0;
-        height: max(env(safe-area-inset-top), 12px);
+        height: env(safe-area-inset-top);
         background: var(--bg-deep);
         z-index: 9999;
         pointer-events: none;

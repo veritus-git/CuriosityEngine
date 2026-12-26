@@ -1,5 +1,5 @@
 """
-CuriosityEngine — Associative & Knowledge Graph Engine.
+CuriosityEngine - Associative & Knowledge Graph Engine.
 Coordinates vector-based matching, prompt generation, multi-concept parsing, and session closure.
 """
 
@@ -20,11 +20,12 @@ from .database import (
     update_spark_embedding, create_spark, create_bridge, complete_multiconcept_session,
     get_profile, get_all_concepts_with_embeddings, get_sparks_with_embeddings,
     get_previously_proposed_concepts, add_session_message, get_session_messages,
-    update_daily_generated_date, get_latest_batch_proposals
+    update_daily_generated_date, get_latest_batch_proposals,
+    get_recent_user_questions, get_skipped_or_abandoned_concepts
 )
 from .ai import (
     generate_ai_json, generate_embedding, fallback_semantic_vector,
-    cosine_similarity, stream_ai_chat, AIError
+    cosine_similarity, stream_ai_chat, sanitize_dashes, AIError
 )
 from .prompts import (
     build_generation_prompts, build_batch_generation_prompts,
@@ -41,6 +42,15 @@ logger = logging.getLogger("curiosity.engine")
 # Serialize background embedding jobs so local Ollama (e.g. bge-m3 on RPi 5) processes one at a time cleanly.
 _embedding_sem = asyncio.Semaphore(1)
 _background_tasks: set = set()
+_batch_locks: Dict[str, asyncio.Lock] = {}
+
+
+def _get_batch_lock(username: str) -> asyncio.Lock:
+    lock = _batch_locks.get(username)
+    if lock is None:
+        lock = asyncio.Lock()
+        _batch_locks[username] = lock
+    return lock
 
 
 def _track_bg_task(coro) -> None:
@@ -87,72 +97,86 @@ def schedule_spark_embedding(spark_id: int, text: str) -> None:
 
 
 async def generate_batch_concept_suggestions(
-    current_action: str = "skipped"
+    current_action: str = "skipped",
+    force: bool = True,
 ) -> Dict[str, Any]:
     """
     Generate 4 distinct topic proposals across the 4 primary exploration vectors in a single AI call:
     'adjacent', 'deep_dive', 'cross_domain', and 'mental_fog'.
+    Serialized per-user via asyncio.Lock so concurrent requests never overwrite or duplicate batches.
     """
-    # 1. Update any existing suggested concepts
-    reject_all_suggested_concepts(new_status=current_action)
+    username = current_user.get()
+    lock = _get_batch_lock(username)
 
-    # 2. Gather context
-    recent = get_recent_concepts(limit=8)
-    mastered = get_mastered_concepts(limit=50)
-    all_titles = get_all_concept_titles()
-    previously_proposed = get_previously_proposed_concepts(limit=20)
-    inbox_sparks = get_sparks(status="inbox", limit=5)
-    profile = get_profile()
-    lang = profile.get("language", "pl")
+    async with lock:
+        if not force:
+            existing = get_latest_batch_proposals()
+            if existing and len(existing) >= 4:
+                return existing
 
-    # 3. Build batch generation prompt
-    sys_prompt, user_prompt = build_batch_generation_prompts(
-        recent_concepts=recent,
-        all_titles=all_titles,
-        profile=profile,
-        language=lang,
-        inbox_sparks=inbox_sparks,
-        mastered_count=len(mastered),
-        previously_proposed=previously_proposed
-    )
+        # 1. Gather rich context including actual user questions and skipped topics
+        recent = get_recent_concepts(limit=8)
+        mastered = get_mastered_concepts(limit=50)
+        all_titles = get_all_concept_titles()
+        previously_proposed = get_previously_proposed_concepts(limit=20)
+        recent_questions = get_recent_user_questions(limit=10)
+        skipped = get_skipped_or_abandoned_concepts(limit=12)
+        inbox_sparks = get_sparks(status="inbox", limit=5)
+        profile = get_profile()
+        lang = profile.get("language", "pl")
 
-    # 4. Generate with AI
-    parsed = await generate_ai_json(sys_prompt, user_prompt)
-
-    vectors = ["adjacent", "deep_dive", "cross_domain", "mental_fog"]
-    results = {}
-
-    for v in vectors:
-        v_data = parsed.get(v)
-        if not v_data or not v_data.get("topic"):
-            # Fallback title if missing
-            title = f"Pojęcie ({v})" if lang == "pl" else f"Concept ({v})"
-            domain = "General"
-            summary = "Most asocjacyjny do Twojej wiedzy." if lang == "pl" else "Associative bridge."
-            intuitive_model = "Intuicyjny model pojęcia." if lang == "pl" else "Intuitive concept model."
-        else:
-            title = v_data.get("topic", "").strip()
-            domain = v_data.get("domain", "General").strip()
-            summary = v_data.get("short_reason", "").strip()
-            intuitive_model = v_data.get("intuitive_model", "").strip()
-
-        emb_text = f"{title} {domain} {summary}"
-        concept = create_concept(
-            title=title,
-            domain=domain,
-            summary=summary,
-            intuitive_model=intuitive_model,
-            difficulty=profile.get("grounding_level", "intermediate"),
-            status="suggested",
-            embedding=fallback_semantic_vector(emb_text),
-            source_mode=v
+        # 2. Build batch generation prompt
+        sys_prompt, user_prompt = build_batch_generation_prompts(
+            recent_concepts=recent,
+            all_titles=all_titles,
+            profile=profile,
+            language=lang,
+            inbox_sparks=inbox_sparks,
+            mastered_count=len(mastered),
+            previously_proposed=previously_proposed,
+            recent_user_questions=recent_questions,
+            skipped_concepts=skipped,
         )
-        schedule_concept_embedding(concept["id"], emb_text)
-        results[v] = concept
 
-    update_daily_generated_date(date.today().isoformat())
-    logger.info(f"Generated 4-vector batch proposals: {[c['title'] for c in results.values()]}")
-    return results
+        # 3. Generate with AI BEFORE retiring previous suggestions (prevents empty/racy states)
+        parsed = await generate_ai_json(sys_prompt, user_prompt)
+
+        # 4. Now atomically retire previous suggested concepts and store the new 4-vector batch
+        reject_all_suggested_concepts(new_status=current_action)
+
+        vectors = ["adjacent", "deep_dive", "cross_domain", "mental_fog"]
+        results = {}
+
+        for v in vectors:
+            v_data = parsed.get(v)
+            if not v_data or not v_data.get("topic"):
+                title = f"Pojęcie ({v})" if lang == "pl" else f"Concept ({v})"
+                domain = "General"
+                summary = "Most asocjacyjny do Twojej wiedzy." if lang == "pl" else "Associative bridge."
+                intuitive_model = "Intuicyjny model pojęcia." if lang == "pl" else "Intuitive concept model."
+            else:
+                title = sanitize_dashes(v_data.get("topic", "").strip())
+                domain = sanitize_dashes(v_data.get("domain", "General").strip())
+                summary = sanitize_dashes(v_data.get("short_reason", "").strip())
+                intuitive_model = sanitize_dashes(v_data.get("intuitive_model", "").strip())
+
+            emb_text = f"{title} {domain} {summary}"
+            concept = create_concept(
+                title=title,
+                domain=domain,
+                summary=summary,
+                intuitive_model=intuitive_model,
+                difficulty=profile.get("grounding_level", "intermediate"),
+                status="suggested",
+                embedding=fallback_semantic_vector(emb_text),
+                source_mode=v
+            )
+            schedule_concept_embedding(concept["id"], emb_text)
+            results[v] = concept
+
+        update_daily_generated_date(date.today().isoformat())
+        logger.info(f"Generated 4-vector batch proposals: {[c['title'] for c in results.values()]}")
+        return results
 
 
 async def generate_active_session_package(concept_id: int) -> Dict[str, Any]:
@@ -185,11 +209,11 @@ async def generate_active_session_package(concept_id: int) -> Dict[str, Any]:
         ai_prompt = parsed.get("prompt") or parsed.get("text") or ""
 
         if ai_rich_intro and len(ai_rich_intro.strip()) > 30:
-            rich_intro = ai_rich_intro.strip().replace("—", "-").replace("–", "-")
+            rich_intro = sanitize_dashes(ai_rich_intro.strip())
             update_concept_intuitive_model(concept_id, rich_intro)
 
         if ai_prompt and len(ai_prompt.strip()) > 15:
-            prompt_text = ai_prompt.strip().replace("—", "-").replace("–", "-")
+            prompt_text = sanitize_dashes(ai_prompt.strip())
     except Exception as e:
         logger.warning(f"Active session package synthesis notice ({e}), using fallback builder.")
 
@@ -388,6 +412,8 @@ async def generate_concept_suggestion(
     mastered = get_mastered_concepts(limit=50)
     all_titles = get_all_concept_titles()
     previously_proposed = get_previously_proposed_concepts(limit=20)
+    recent_questions = get_recent_user_questions(limit=10)
+    skipped = get_skipped_or_abandoned_concepts(limit=12)
     profile = get_profile()
 
     extra_context = user_input
@@ -415,7 +441,9 @@ async def generate_concept_suggestion(
         profile=profile,
         extra_context=extra_context,
         mastered_count=len(mastered),
-        previously_proposed=previously_proposed
+        previously_proposed=previously_proposed,
+        recent_user_questions=recent_questions,
+        skipped_concepts=skipped,
     )
 
     # 4. Generate with AI
@@ -734,7 +762,8 @@ async def stream_concept_intro(concept_id: int) -> AsyncIterator[str]:
                     yield f"event: delta\ndata: {json.dumps({'delta': to_send}, ensure_ascii=False)}\n\n"
 
         clean_body, chips = _extract_chips_from_reply(full_buffer)
-        clean_body = clean_body.replace("—", "-").replace("–", "-")
+        clean_body = sanitize_dashes(clean_body)
+        chips = [sanitize_dashes(c) for c in chips]
         if not marker_seen and len(clean_body) > emitted_len:
             rem = clean_body[emitted_len:]
             if rem:
@@ -855,6 +884,8 @@ async def stream_rabbit_hole_turn(
 
         # Flush any remaining clean text if marker never appeared
         clean_body, chips = _extract_chips_from_reply(full_buffer)
+        clean_body = sanitize_dashes(clean_body)
+        chips = [sanitize_dashes(c) for c in chips]
         if not marker_seen and len(clean_body) > emitted_len:
             rem = clean_body[emitted_len:]
             if rem:
@@ -1058,7 +1089,7 @@ def schedule_background_batch_pregen() -> None:
             existing = get_latest_batch_proposals()
             if existing and len(existing) >= 4:
                 return
-            await generate_batch_concept_suggestions(current_action="proposed_unselected")
+            await generate_batch_concept_suggestions(current_action="proposed_unselected", force=False)
             logger.info(f"Pre-generated background daily proposals for user={username}")
         except Exception as e:
             logger.debug(f"Background batch pregen notice for {username}: {e}")

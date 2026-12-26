@@ -86,7 +86,7 @@
         "gender_neutral": "Neutral / Impersonal",
         "gender_custom": "Custom form",
         "gender_custom_placeholder": "e.g. Explorer, Researcher...",
-        "step0_disclaimer": "This information is used strictly to personalize generated text and UI – it is never shared.",
+        "step0_disclaimer": "This information is used strictly to personalize generated text and UI - it is never shared.",
         "step1_title": "What pulls your curiosity?",
         "step1_subtitle": "Select interest areas or add custom passions for AI associative connections:",
         "custom_chip_placeholder": "Type custom interest (e.g. game theory, cryptography)...",
@@ -198,11 +198,12 @@
         "notes_placeholder": "Key takeaway...",
         "save_btn": "Save to Knowledge Graph",
         "saved_toast": "Saved to knowledge graph",
+        "optional_toggle": "Add a note or side concepts (optional)",
         "cancel_btn": "Cancel"
     },
     "spark_box": {
         "title": "Spark Inbox",
-        "subtitle": "Capture fleeting thoughts that arise during your study — the engine will save them for later.",
+        "subtitle": "Capture fleeting thoughts that arise during your study - the engine will save them for later.",
         "input_placeholder": "Type your spark and hit Enter...",
         "add_btn": "Save Spark",
         "empty": "No pending sparks. You can capture thoughts anytime.",
@@ -266,7 +267,7 @@
         "quick_connect": "Link to graph",
         "reopen_btn": "Continue thread",
         "empty_thread_hint": "Ask a question or tap one of the threads below to dive deeper.",
-        "finish_auto_hint": "AI automatically distills the essence from your conversation — fields below are optional."
+        "finish_auto_hint": "AI automatically distills the essence from your conversation - fields below are optional."
     },
     "incursion": {
         "badge": "Incursion",
@@ -287,8 +288,8 @@
         "badge": "Break Intuition",
         "loading": "Finding a paradox to bend your intuition...",
         "guess_prompt": "What's your instinct? Pick one:",
-        "hit_label": "Spot on — sharp intuition!",
-        "miss_label": "Intuition tricked you — and that's the fun part!",
+        "hit_label": "Spot on - sharp intuition!",
+        "miss_label": "Intuition tricked you - and that's the fun part!",
         "dive_btn": "Enter the Rabbit Hole →",
         "next_btn": "Another paradox",
         "close_btn": "Close"

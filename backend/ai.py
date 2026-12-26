@@ -1,5 +1,5 @@
 """
-CuriosityEngine — AI Layer.
+CuriosityEngine - AI Layer.
 Supports OpenAI, Anthropic, and Google Gemini APIs with structured JSON output and embeddings.
 Includes automatic fallback model routing (e.g. 3.7 Flash -> 3.5 Flash Lite) on rate limits or errors.
 """
@@ -44,6 +44,30 @@ EMBEDDING_TIMEOUT = float(os.getenv("AI_EMBEDDING_TIMEOUT", "30.0"))
 class AIError(Exception):
     """Raised when AI call fails."""
     pass
+
+
+def sanitize_dashes(text: str) -> str:
+    """Replace any em-dash, en-dash, figure dash, or horizontal bar with standard ASCII hyphen."""
+    if not isinstance(text, str):
+        return text
+    return (
+        text
+        .replace("\u2014", "-")
+        .replace("\u2013", "-")
+        .replace("\u2012", "-")
+        .replace("\u2015", "-")
+    )
+
+
+def sanitize_obj_dashes(obj: Any) -> Any:
+    """Recursively sanitize long dashes from all string values in a parsed JSON object."""
+    if isinstance(obj, str):
+        return sanitize_dashes(obj)
+    if isinstance(obj, list):
+        return [sanitize_obj_dashes(item) for item in obj]
+    if isinstance(obj, dict):
+        return {k: sanitize_obj_dashes(v) for k, v in obj.items()}
+    return obj
 
 
 # ─── Cosine Similarity & Vector Math ───
@@ -201,7 +225,7 @@ async def _call_openai(system_prompt: str, user_prompt: str, model_name: str) ->
             {"role": "user", "content": user_prompt},
         ],
         "temperature": 0.7,
-        "max_tokens": 2048,
+        "max_tokens": 3072,
     }
     if JSON_MODE:
         payload["response_format"] = {"type": "json_object"}
@@ -244,7 +268,7 @@ async def _call_anthropic(system_prompt: str, user_prompt: str, model_name: str)
             },
             json={
                 "model": model_name,
-                "max_tokens": 2048,
+                "max_tokens": 3072,
                 "system": system_prompt,
                 "messages": [
                     {"role": "user", "content": user_prompt},
@@ -282,7 +306,7 @@ async def _call_gemini(system_prompt: str, user_prompt: str, model_name: str) ->
                 ],
                 "generationConfig": {
                     "temperature": 0.7,
-                    "maxOutputTokens": 2048,
+                    "maxOutputTokens": 3072,
                     "responseMimeType": "application/json",
                 },
             },
@@ -318,7 +342,7 @@ def _parse_json_response(content: str) -> dict:
 
     # 1. Direct parse attempt
     try:
-        return json.loads(clean)
+        return sanitize_obj_dashes(json.loads(clean))
     except json.JSONDecodeError:
         pass
 
@@ -328,7 +352,7 @@ def _parse_json_response(content: str) -> dict:
     if start != -1 and end != -1 and end > start:
         candidate = clean[start:end+1].strip()
         try:
-            return json.loads(candidate)
+            return sanitize_obj_dashes(json.loads(candidate))
         except json.JSONDecodeError:
             pass
 
@@ -410,7 +434,7 @@ async def _stream_openai_chat(messages: List[Dict[str, str]], model_name: str) -
         "model": model_name,
         "messages": messages,
         "temperature": 0.7,
-        "max_tokens": 2048,
+        "max_tokens": 3072,
         "stream": True,
     }
     stream_timeout = httpx.Timeout(connect=10.0, read=max(TIMEOUT, 90.0), write=15.0, pool=10.0)
@@ -459,4 +483,4 @@ async def _stream_openai_chat(messages: List[Dict[str, str]], model_name: str) -
                 if choices:
                     delta = (choices[0].get("delta") or {}).get("content")
                     if delta:
-                        yield delta
+                        yield sanitize_dashes(delta)

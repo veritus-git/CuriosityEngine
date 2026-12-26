@@ -129,21 +129,21 @@
     box-shadow: 0 0 32px var(--vector-accent-glow), 0 8px 24px rgba(0, 0, 0, 0.4);
 }
 
-/* Fluid Discovery Text Transitions */
+/* Fluid Discovery Text Transitions (Zero-Jump GPU-Only Fade) */
 @keyframes discoveryFadeInUp {
     0% {
         opacity: 0;
-        transform: translateY(12px);
+        transform: translate3d(0, 6px, 0);
     }
 
     100% {
         opacity: 1;
-        transform: translateY(0);
+        transform: translate3d(0, 0, 0);
     }
 }
 
 .animate-fade-in-up {
-    animation: discoveryFadeInUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: discoveryFadeInUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     will-change: opacity, transform;
 }
 
@@ -183,7 +183,7 @@
     color: var(--vector-accent-light);
 }
 
-/* Right Column: Intuicja (ON TOP) & Most Logiczny (BELOW) — Clean Zen Typography & Fixed Layout */
+/* Right Column: Intuicja (ON TOP) & Most Logiczny (BELOW) - Clean Zen Typography & Fixed Layout */
 .discovery-col--right {
     display: flex;
     flex-direction: column;

@@ -1,5 +1,5 @@
 """
-CuriosityEngine — FastAPI Server.
+CuriosityEngine - FastAPI Server.
 Provides the reactive REST API for the Zen Curiosity Dashboard.
 """
 
@@ -26,7 +26,7 @@ from .database import (
     update_profile, get_latest_batch_proposals, archive_unselected_batch_proposals,
     get_session_messages
 )
-from .ai import get_ai_status, AIError, fallback_semantic_vector
+from .ai import get_ai_status, AIError, fallback_semantic_vector, sanitize_obj_dashes
 from .auth import register_user, login_user, get_current_user_token, get_user_count
 from .engine import (
     generate_concept_suggestion, generate_batch_concept_suggestions,
@@ -193,7 +193,7 @@ async def get_app_state(username: str = Depends(get_current_user_token)):
         concept = None
         prompt = None
 
-    return {
+    return sanitize_obj_dashes({
         "state": state,
         "username": username,
         "concept": concept,
@@ -208,7 +208,7 @@ async def get_app_state(username: str = Depends(get_current_user_token)):
         "ai": ai_status,
         "profile": profile,
         "cold_start_active": (len(mastered) == 0 and not active and not suggested and not batch_proposals)
-    }
+    })
 
 
 # ─── Topic / Concept Exploration Routes ───
@@ -246,9 +246,16 @@ class SaveTopicToSparksRequest(BaseModel):
     concept_id: Optional[int] = None
 
 
+class BatchSuggestRequest(BaseModel):
+    force: bool = False
+
+
 @app.post("/api/topics/batch-suggest")
-async def batch_suggest_topics(username: str = Depends(get_current_user_token)):
-    """Generate 4 distinct concept proposals for the 4 primary vectors in one single AI request."""
+async def batch_suggest_topics(
+    req: Optional[BatchSuggestRequest] = None,
+    username: str = Depends(get_current_user_token),
+):
+    """Generate (or reuse when force=False) 4 distinct concept proposals for the 4 primary vectors."""
     ai_status = get_ai_status()
     if not ai_status["configured"]:
         raise HTTPException(
@@ -256,11 +263,12 @@ async def batch_suggest_topics(username: str = Depends(get_current_user_token)):
             detail="AI is not configured. Please set AI_API_KEY in .env and restart."
         )
     try:
-        batch = await generate_batch_concept_suggestions()
-        return {
+        force = bool(req.force) if req is not None else False
+        batch = await generate_batch_concept_suggestions(force=force)
+        return sanitize_obj_dashes({
             "proposals": batch,
             "state": "CONCEPT_SUGGESTED"
-        }
+        })
     except Exception as e:
         logger.exception("Error generating batch concept proposals")
         raise HTTPException(status_code=500, detail=str(e))
@@ -337,8 +345,8 @@ async def activate_concept_fast(concept_id: int, username: str = Depends(get_cur
     archive_unselected_batch_proposals(exclude_id=concept_id)
     updated = get_concept(concept_id)
     msgs = get_session_messages(concept_id, limit=60)
-    needs_intro = len((updated.get("intuitive_model") or "").strip()) < 220
-    return {
+    needs_intro = len((updated.get("intuitive_model") or "").strip()) < 360
+    return sanitize_obj_dashes({
         "concept": updated,
         "prompt": get_learning_prompt(concept_id),
         "needs_intro": needs_intro,
@@ -346,7 +354,7 @@ async def activate_concept_fast(concept_id: int, username: str = Depends(get_cur
         "related_concepts": find_related_concepts_for_concept(updated, top_k=3),
         "messages": msgs,
         "state": "CONCEPT_ACTIVE",
-    }
+    })
 
 
 @app.post("/api/topics/{concept_id}/intro/stream")
@@ -417,13 +425,13 @@ async def get_topic_thread(concept_id: int, username: str = Depends(get_current_
         raise HTTPException(status_code=404, detail="Concept not found")
     msgs = get_session_messages(concept_id, limit=80)
     chips = (msgs[-1].get("chips") if msgs and msgs[-1].get("chips") else _parse_concept_chips(concept))
-    return {
+    return sanitize_obj_dashes({
         "concept": concept,
         "messages": msgs,
         "chips": chips,
         "related_concepts": find_related_concepts_for_concept(concept, top_k=3),
         "prompt": get_learning_prompt(concept_id),
-    }
+    })
 
 
 @app.post("/api/topics/{concept_id}/reopen")
@@ -439,14 +447,14 @@ async def reopen_topic_session(concept_id: int, username: str = Depends(get_curr
     update_concept_status(concept_id, "active")
     msgs = get_session_messages(concept_id, limit=80)
     chips = (msgs[-1].get("chips") if msgs and msgs[-1].get("chips") else _parse_concept_chips(concept))
-    return {
+    return sanitize_obj_dashes({
         "concept": get_concept(concept_id),
         "messages": msgs,
         "chips": chips,
         "related_concepts": find_related_concepts_for_concept(concept, top_k=3),
         "prompt": get_learning_prompt(concept_id),
         "state": "CONCEPT_ACTIVE",
-    }
+    })
 
 
 # ─── Inkursja (World Collision Mode) ───
@@ -581,7 +589,7 @@ async def get_constellation_graph(username: str = Depends(get_current_user_token
 @app.get("/api/history")
 async def get_history_archive(limit: int = 50, username: str = Depends(get_current_user_token)):
     mastered = get_mastered_concepts(limit=limit)
-    return {"items": mastered, "total": len(mastered)}
+    return sanitize_obj_dashes({"items": mastered, "total": len(mastered)})
 
 
 # ─── Cognitive Profile ───

@@ -86,7 +86,7 @@
         "gender_neutral": "Nijako / Bezosobowo",
         "gender_custom": "Własna forma",
         "gender_custom_placeholder": "np. Badacz, Odkrywca...",
-        "step0_disclaimer": "Informacje te używane są wyłącznie do personalizacji generowanych tekstów i UI – nie są nigdzie wysyłane.",
+        "step0_disclaimer": "Informacje te używane są wyłącznie do personalizacji generowanych tekstów i UI - nie są nigdzie wysyłane.",
         "step1_title": "Co Cię najbardziej pociąga?",
         "step1_subtitle": "Wybierz dziedziny lub dodaj własne pasje. Silnik użyje ich do asocjacji:",
         "custom_chip_placeholder": "Wpisz własną pasję (np. teoria gier, kryptografia)...",
@@ -198,11 +198,12 @@
         "notes_placeholder": "Główny wniosek...",
         "save_btn": "Zapisz do Grafu Wiedzy",
         "saved_toast": "Zapisano w grafie wiedzy",
+        "optional_toggle": "Dodaj notatkę lub poboczne wątki (opcjonalnie)",
         "cancel_btn": "Anuluj"
     },
     "spark_box": {
         "title": "Schowek Myśli (Spark Inbox)",
-        "subtitle": "Zapisuj nagłe myśli, które mignęły Ci w trakcie eksploracji — silnik zachowa je na później.",
+        "subtitle": "Zapisuj nagłe myśli, które mignęły Ci w trakcie eksploracji - silnik zachowa je na później.",
         "input_placeholder": "Wpisz myśl lub skojarzenie i wciśnij Enter...",
         "add_btn": "Zapisz Iskrę",
         "empty": "Schowek jest pusty. Wciskaj Spację w dowolnym momencie, by zachować nagłą myśl.",
@@ -266,7 +267,7 @@
         "quick_connect": "Połącz z grafem",
         "reopen_btn": "Wróć do rozmowy",
         "empty_thread_hint": "Zadaj pierwsze pytanie albo stuknij jeden z tropów poniżej, żeby wejść głębiej.",
-        "finish_auto_hint": "AI samo wyciągnie esencję z Twojej rozmowy — pola poniżej są opcjonalne."
+        "finish_auto_hint": "AI samo wyciągnie esencję z Twojej rozmowy - pola poniżej są opcjonalne."
     },
     "incursion": {
         "badge": "Inkursja",
@@ -287,8 +288,8 @@
         "badge": "Zniszcz Intuicję",
         "loading": "Szukam paradoksu, który wywróci intuicję...",
         "guess_prompt": "Jak obstawiasz? Wybierz jedną opcję:",
-        "hit_label": "Trafione — świetna intuicja!",
-        "miss_label": "Intuicja dała się nabrać — i właśnie w tym magia!",
+        "hit_label": "Trafione - świetna intuicja!",
+        "miss_label": "Intuicja dała się nabrać - i właśnie w tym magia!",
         "dive_btn": "Wejdź w Króliczą Norę →",
         "next_btn": "Inny paradoks",
         "close_btn": "Zamknij"

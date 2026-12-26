@@ -1,5 +1,5 @@
 /* ============================================
-   CuriosityEngine — Native Mobile & Tablet UX
+   CuriosityEngine - Native Mobile & Tablet UX
    Loaded LAST so responsive rules always win.
    ============================================ */
 
@@ -114,14 +114,14 @@
         font-size: 16px !important;
     }
 
-    /* Full-width scrollable main area — sits cleanly between topbar and flex bottom tab bar */
+    /* Full-width scrollable main area - sits cleanly between topbar and floating bottom tab bar */
     .main {
         width: 100% !important;
         max-width: 100% !important;
         flex: 1 1 auto !important;
         min-height: 0 !important;
         margin: 0 !important;
-        padding: 0.75rem 1rem 1rem 1rem !important;
+        padding: 1rem 1.1rem 0.75rem 1.1rem !important;
         overscroll-behavior-y: none;
         -webkit-overflow-scrolling: touch;
     }
@@ -132,20 +132,21 @@
     }
 
     body {
-        background: radial-gradient(circle at 50% 0%, var(--vector-accent-subtle, rgba(99, 102, 241, 0.12)) 0%, var(--bg-deep) 52%);
+        background: radial-gradient(circle at 50% 0%, var(--vector-accent-subtle, rgba(99, 102, 241, 0.1)) 0%, var(--bg-deep) 50%);
         background-color: var(--bg-deep);
     }
 
-    /* Compact Native iOS Translucent Topbar with breathing room below Dynamic Island / iOS blur */
+    /* Native iOS Topbar with generous Dynamic Island / iOS 26 status-bar blur clearance */
     .topbar {
+        position: relative !important;
         flex-shrink: 0;
-        padding: calc(0.95rem + env(safe-area-inset-top)) 1rem 0.7rem 1rem !important;
-        min-height: 56px;
+        padding: calc(env(safe-area-inset-top) + 1.35rem) 1.1rem 0.78rem 1.1rem !important;
+        min-height: 58px;
         gap: 0.5rem;
         border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-        backdrop-filter: saturate(180%) blur(20px) !important;
-        -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
-        background: rgba(8, 8, 15, 0.86) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background: var(--bg-deep) !important;
     }
 
     .topbar__left {
@@ -178,7 +179,7 @@
         display: none !important;
     }
 
-    /* Hide desktop topbar nav links — replaced by native bottom tab bar */
+    /* Hide desktop topbar nav links - replaced by native floating iOS tab bar */
     .topbar__nav-links {
         display: none !important;
     }
@@ -235,19 +236,18 @@
         font-size: 0.92rem;
     }
 
-    /* --- Native Bottom Tab Bar (Flex Footer inside #app — ZERO iOS bottom chin gap or overlap!) --- */
+    /* --- Native iOS Floating Rounded Capsule Bottom Tab Bar --- */
     .mobile-bottom-nav {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
+        display: flex;
+        align-items: center;
+        justify-content: center;
         position: relative;
         flex-shrink: 0;
         width: 100%;
         z-index: 60;
-        background: rgba(10, 10, 18, 0.94);
-        backdrop-filter: saturate(180%) blur(20px);
-        -webkit-backdrop-filter: saturate(180%) blur(20px);
-        border-top: 1px solid rgba(255, 255, 255, 0.06);
-        padding: 0.38rem 0.5rem max(0.45rem, env(safe-area-inset-bottom)) 0.5rem;
+        background: transparent;
+        border-top: none;
+        padding: 0.35rem 1rem calc(max(0.55rem, env(safe-area-inset-bottom)) + 0.1rem) 1rem;
     }
 
     .mobile-bottom-nav[hidden] {
@@ -258,18 +258,33 @@
         display: none !important;
     }
 
+    .mobile-bottom-nav__pill {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0.15rem;
+        width: 100%;
+        max-width: 420px;
+        padding: 0.28rem;
+        border-radius: 999px;
+        background: rgba(20, 20, 30, 0.86);
+        backdrop-filter: saturate(180%) blur(24px);
+        -webkit-backdrop-filter: saturate(180%) blur(24px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
     .mobile-nav-item {
         position: relative;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 0.18rem;
-        min-height: 44px;
-        padding: 0.2rem 0.15rem;
+        gap: 0.16rem;
+        min-height: 46px;
+        padding: 0.28rem 0.2rem;
         background: transparent;
         border: none;
-        border-radius: 10px;
+        border-radius: 999px;
         color: var(--text-tertiary);
         font-family: var(--font-sans);
         cursor: pointer;
@@ -281,8 +296,12 @@
     }
 
     .mobile-nav-item.active {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.1);
+    }
+
+    .mobile-nav-item.active .mobile-nav-item__icon {
         color: var(--vector-accent-light, var(--accent));
-        background: var(--vector-accent-subtle, rgba(99, 102, 241, 0.12));
     }
 
     .mobile-nav-item__icon {
@@ -290,12 +309,12 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 22px;
-        height: 22px;
+        width: 21px;
+        height: 21px;
     }
 
     .mobile-nav-item__label {
-        font-size: 0.68rem;
+        font-size: 0.65rem;
         font-weight: 600;
         letter-spacing: 0.01em;
         line-height: 1.1;
@@ -328,7 +347,7 @@
         display: none !important;
     }
 
-    /* Hide floating Spark FAB on mobile — Sparks is already 1 tap in the bottom tab bar! */
+    /* Hide floating Spark FAB on mobile - Sparks is already 1 tap in the bottom tab bar */
     .floating-spark-btn {
         display: none !important;
     }
@@ -418,7 +437,7 @@
         font-size: 1.1rem !important;
     }
 
-    /* --- 2. Auth Modal (Mobile Sheet) --- */
+    /* --- 2. Auth Modal (Unified Native iOS Sheet) --- */
     .auth-modal-backdrop {
         align-items: flex-end;
         padding: 0;
@@ -427,17 +446,23 @@
     .auth-card {
         max-width: 100% !important;
         width: 100%;
-        border-radius: 22px 22px 0 0 !important;
-        padding: 1.75rem 1.25rem calc(1.75rem + env(safe-area-inset-bottom)) 1.25rem !important;
+        background: rgba(17, 17, 26, 0.96) !important;
+        backdrop-filter: saturate(180%) blur(28px);
+        -webkit-backdrop-filter: saturate(180%) blur(28px);
+        border: 1px solid rgba(255, 255, 255, 0.09) !important;
+        border-bottom: none !important;
+        border-radius: 28px 28px 0 0 !important;
+        padding: 0.75rem 1.25rem calc(1.75rem + env(safe-area-inset-bottom)) 1.25rem !important;
         max-height: 92dvh;
         overflow-y: auto;
+        animation: sheetSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .auth-modal-close {
-        top: 0.75rem;
-        right: 0.75rem;
-        width: 44px;
-        height: 44px;
+        top: 1.15rem;
+        right: 1.15rem;
+        width: 34px;
+        height: 34px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -764,7 +789,7 @@
         letter-spacing: -0.03em !important;
     }
 
-    /* Hide redundant double-explanation on mobile — show ONLY ONE clean teaser! */
+    /* Hide redundant double-explanation on mobile - show ONLY ONE clean teaser */
     .discovery-reason-box {
         display: none !important;
     }
@@ -775,12 +800,12 @@
         min-height: auto !important;
         height: auto !important;
         padding-top: 0 !important;
-        gap: 1.4rem !important;
+        gap: 1.35rem !important;
     }
 
     .discovery-text-block--model {
         margin-bottom: 0 !important;
-        min-height: auto !important;
+        min-height: 4.9rem !important;
         padding: 0 !important;
         background: transparent !important;
         border: none !important;
@@ -834,34 +859,38 @@
         height: 18px;
     }
 
-    /* Compact Special Modes Row (Inkursja · Paradoks · Inne) right above bottom tab bar */
+    /* Quiet Minimalist Monochrome Utility Row (Inkursja / Paradoks / Inne) */
     .discovery-special-row {
         order: 3;
         width: 100%;
         display: grid !important;
-        grid-template-columns: 1fr 1fr auto;
-        gap: 0.5rem !important;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.35rem !important;
         margin-top: 0 !important;
-        padding-top: 0.25rem;
+        padding: 0.5rem 0 0.1rem 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
     }
 
-    .special-mode-pill {
-        justify-content: center;
-        min-height: 42px;
-        padding: 0.45rem 0.75rem !important;
-        font-size: 0.82rem !important;
-    }
-
+    .special-mode-pill,
     .btn-text-reroll-batch {
-        min-height: 42px;
-        padding: 0.45rem 0.85rem !important;
+        justify-content: center;
+        min-height: 40px;
+        padding: 0.4rem 0.5rem !important;
         font-size: 0.8rem !important;
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 999px;
+        font-weight: 500;
+        color: var(--text-tertiary);
+        background: transparent !important;
+        border: 1px solid transparent !important;
+        border-radius: 12px;
     }
 
-    /* --- 6. Mobile-First Focus: Native Topbar Actions + Pinned Flush Bottom Composer --- */
+    .special-mode-pill:active,
+    .btn-text-reroll-batch:active {
+        background: rgba(255, 255, 255, 0.06) !important;
+        color: #ffffff;
+    }
+
+    /* --- 6. Mobile-First Focus: Clean Editorial Article + Non-Overlapping Bottom Composer --- */
     body[data-focus-active] .mobile-focus-back-btn {
         display: inline-flex !important;
         align-items: center;
@@ -869,8 +898,8 @@
         width: 36px;
         height: 36px;
         border-radius: 50%;
-        border: 1px solid var(--border);
-        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        background: rgba(255, 255, 255, 0.05);
         color: var(--text-secondary);
         cursor: pointer;
     }
@@ -883,12 +912,12 @@
         display: inline-flex !important;
         align-items: center;
         gap: 0.35rem;
-        height: 34px;
-        padding: 0 0.85rem;
+        height: 36px;
+        padding: 0 0.9rem;
         border-radius: 999px;
-        background: var(--vector-accent-subtle);
-        border: 1px solid var(--vector-accent-glow);
-        color: var(--vector-accent-light);
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: var(--text-primary);
         font-family: var(--font-sans);
         font-size: 0.8rem;
         font-weight: 600;
@@ -898,91 +927,80 @@
     body[data-focus-active] .main {
         mask-image: none !important;
         -webkit-mask-image: none !important;
-        padding: 0.5rem 1.25rem 0 1.25rem !important;
+        padding: 0.9rem 1.25rem 1.25rem 1.25rem !important;
     }
 
     .focus-sticky-hero {
         display: none !important;
     }
 
-    .focus-cover-hero {
+    .focus-editorial-header {
         display: flex !important;
-        min-height: 58dvh !important;
     }
 
     .focus-article-wrap {
         margin-top: 0 !important;
         padding-top: 0 !important;
-        padding-bottom: 0 !important;
+        padding-bottom: 0.5rem !important;
         transform: none !important;
     }
 
     .focus-article {
-        font-size: 1.04rem !important;
-        line-height: 1.84 !important;
-        gap: 1.15rem !important;
-        color: #dedee9 !important;
+        font-size: 1.03rem !important;
+        line-height: 1.8 !important;
+        gap: 1.1rem !important;
+        color: #e4e3ee !important;
     }
 
     .rh-msg--user .rh-msg__bubble {
-        max-width: 88%;
+        max-width: 86%;
         font-size: 0.94rem;
-        padding: 0.7rem 1.05rem;
+        padding: 0.72rem 1.05rem;
     }
 
     .rh-msg--assistant .rh-msg__bubble {
-        font-size: 1.03rem;
-        line-height: 1.82;
-        color: #dedee9;
-        gap: 1rem;
+        font-size: 1.02rem;
+        line-height: 1.78;
+        color: #e2e1ec;
+        gap: 0.95rem;
     }
 
     .rh-controls-wrap {
-        gap: 0.85rem;
+        gap: 0.75rem;
     }
 
     .rh-chips-row {
-        padding-bottom: 0.35rem;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+        padding-bottom: 0.5rem;
     }
 
     .rh-chip {
-        width: auto;
-        max-width: 100%;
-        padding: 0.62rem 1rem;
-        font-size: 0.86rem;
+        width: 100%;
+        padding: 0.72rem 1rem;
+        border-radius: 14px;
+        font-size: 0.88rem;
     }
 
-    /* Hide desktop bottom dock on mobile — moved cleanly to topbar! */
+    /* Hide desktop bottom dock on mobile - actions are in topbar */
     body[data-focus-active] .focus-dock-actions {
         display: none !important;
     }
 
-    /* Sticky Native Floating Glass Pill Composer — NEVER covers chips when scrolled to bottom! */
+    /* Dedicated Non-Overlapping Bottom Composer Dock on Mobile Focus */
     body[data-focus-active] .rh-composer-dock {
-        position: sticky;
-        bottom: 0;
-        z-index: 45;
-        margin: 0.4rem -1.25rem 0 -1.25rem;
-        padding: 1.1rem 0.9rem max(0.65rem, env(safe-area-inset-bottom)) 0.9rem;
-        background: linear-gradient(
-            to bottom,
-            rgba(7, 7, 12, 0) 0%,
-            rgba(7, 7, 12, 0.9) 34%,
-            var(--bg-deep) 100%
-        );
-        pointer-events: none;
+        padding: 0.55rem 0.9rem calc(max(0.6rem, env(safe-area-inset-bottom)) + 0.1rem) 0.9rem;
+        background: var(--bg-deep);
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
     }
 
     body[data-focus-active] .rh-composer {
-        position: relative !important;
-        pointer-events: auto;
         border-radius: 999px !important;
-        border: 1px solid rgba(255, 255, 255, 0.13) !important;
-        background: rgba(20, 20, 34, 0.92) !important;
-        backdrop-filter: saturate(180%) blur(20px);
-        -webkit-backdrop-filter: saturate(180%) blur(20px);
-        padding: 0.3rem 0.34rem 0.3rem 1.05rem !important;
-        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45) !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        background: rgba(20, 20, 32, 0.94) !important;
+        padding: 0.28rem 0.32rem 0.28rem 1rem !important;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35) !important;
     }
 
     .rh-composer__send {
@@ -1105,7 +1123,28 @@
         overflow-wrap: anywhere;
     }
 
-    /* --- 8. Modals & Drawers -> Native Bottom Sheets --- */
+    /* --- 8. Modals & Drawers -> Unified Native iOS Frosted Bottom Sheets --- */
+    @keyframes sheetSlideUp {
+        from {
+            opacity: 0;
+            transform: translate3d(0, 28px, 0);
+        }
+        to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+        }
+    }
+
+    .sheet-grabber {
+        display: block;
+        width: 38px;
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.2);
+        margin: 0 auto 0.35rem auto;
+        flex-shrink: 0;
+    }
+
     .modal-backdrop {
         align-items: flex-end !important;
         padding: 0 !important;
@@ -1115,15 +1154,19 @@
     .modal-drawer {
         max-width: 100% !important;
         width: 100% !important;
-        border-radius: 22px 22px 0 0 !important;
-        padding: 1.35rem 1.15rem calc(1.5rem + env(safe-area-inset-bottom)) 1.15rem !important;
-        max-height: 88dvh;
+        border-radius: 28px 28px 0 0 !important;
+        border-left: none !important;
+        border-right: none !important;
+        border-bottom: none !important;
+        padding: 0.7rem 1.25rem calc(1.4rem + env(safe-area-inset-bottom)) 1.25rem !important;
+        max-height: 86dvh;
         overflow-y: auto;
+        animation: sheetSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .modal-close {
-        width: 44px;
-        height: 44px;
+        width: 34px;
+        height: 34px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -1135,12 +1178,13 @@
 
     .modal-actions {
         flex-direction: column-reverse !important;
-        gap: 0.6rem !important;
+        gap: 0.55rem !important;
     }
 
     .modal-actions .btn {
         width: 100% !important;
         min-height: 48px;
+        border-radius: 14px;
     }
 }
 

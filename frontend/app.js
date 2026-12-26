@@ -1,8 +1,8 @@
 /**
- * CuriosityEngine — Zen Knowledge Interface Application
+ * CuriosityEngine - Zen Knowledge Interface Application
  * Fully associative, vector-backed knowledge interface with SaaS Landing Page,
  * Dynamic Starter Sparks, Slide Wizard Onboarding, and Focus Hub.
- * Adheres strictly to i18n — zero hardcoded UI strings.
+ * Adheres strictly to i18n - zero hardcoded UI strings.
  */
 
 (function () {
@@ -189,7 +189,7 @@
         },
         "spark_box": {
             "title": "Schowek Myśli (Spark Inbox)",
-            "subtitle": "Zapisuj nagłe myśli, które mignęły Ci w trakcie eksploracji — silnik zachowa je na później.",
+            "subtitle": "Zapisuj nagłe myśli, które mignęły Ci w trakcie eksploracji - silnik zachowa je na później.",
             "input_placeholder": "Wpisz myśl lub skojarzenie i wciśnij Enter...",
             "add_btn": "Zapisz Iskrę",
             "empty": "Schowek jest pusty. Wciskaj Spację w dowolnym momencie, by zachować nagłą myśl.",
@@ -257,8 +257,17 @@
         coldStartActive: false,
         coldStartCards: [],
         batchProposals: null,
-        activeVector: 'adjacent'
+        activeVector: 'adjacent',
+        isLoadingBatch: false
     };
+
+    let _batchInFlightPromise = null;
+    let _batchReqSeq = 0;
+
+    function sanitizeDashes(str) {
+        if (typeof str !== 'string') return '';
+        return str.replace(/[\u2012-\u2015]/g, '-');
+    }
 
     // ─── Wizard & Auth State ───
     let wizardCurrentStep = 0;
@@ -290,9 +299,9 @@
             else return key;
         }
         if (vars) {
-            return val.replace(/\{(\w+)\}/g, (_, k) => vars[k] !== undefined ? vars[k] : `{${k}}`);
+            return sanitizeDashes(val.replace(/\{(\w+)\}/g, (_, k) => vars[k] !== undefined ? vars[k] : `{${k}}`));
         }
-        return val;
+        return sanitizeDashes(val);
     }
 
     // ─── Lightweight Safe Markdown Renderer ───
@@ -300,7 +309,7 @@
         if (!md || typeof md !== 'string') return '';
 
         // Replace any em-dash or en-dash with standard hyphen
-        let text = md.replace(/[—–]/g, '-').trim();
+        let text = sanitizeDashes(md).trim();
 
         // Escape raw HTML entities for safety
         text = text
@@ -1022,118 +1031,76 @@
         }
     }
 
-    // ─── Batch 4-Vector Topic Suggestions ───
+    // ─── Batch 4-Vector Topic Suggestions (Concurrency-Safe, Zero Spurious Overwrites) ───
     async function loadBatchSuggestions(forceReroll = false) {
         if (state.concept && state.concept.status === 'active') {
             renderDashboard('focus');
             showView('DASHBOARD');
             return;
         }
-        const rerollBtn = $('#btn-dashboard-reroll-batch');
-        const heroEl = $('.discovery-split-hero');
-        if (rerollBtn) rerollBtn.classList.add('loading');
-        if (heroEl) heroEl.classList.add('is-loading');
-
-        try {
-            const data = await api('POST', '/api/topics/batch-suggest');
-            state.batchProposals = data.proposals || {};
+        // Reuse existing loaded 4-vector batch unless user explicitly requested a shuffle
+        if (!forceReroll && state.batchProposals && Object.keys(state.batchProposals).length >= 4) {
             state.concept = state.batchProposals[state.activeVector] || Object.values(state.batchProposals)[0] || null;
-            state.coldStartActive = false;
-        } catch (err) {
-            showToast(err.message || t('errors.server_down'));
-        } finally {
-            if (rerollBtn) rerollBtn.classList.remove('loading');
-            if (heroEl) heroEl.classList.remove('is-loading');
             renderDashboard('discovery');
             showView('DASHBOARD');
-        }
-    }
-
-    // ─── Sequential Non-Linear Typewriter with Organic Pauses & Caret ───
-    let currentTypewriterToken = 0;
-
-    function sleep(ms) {
-        return new Promise(resolve => setTimeout(resolve, ms));
-    }
-
-    async function streamTextNonLinear(element, text, token, caretClass = 'typewriter-caret') {
-        if (!element) return;
-        element.innerHTML = '';
-        const caret = document.createElement('span');
-        caret.className = caretClass;
-        element.appendChild(caret);
-
-        if (!text) {
-            caret.remove();
             return;
         }
-
-        for (let i = 0; i < text.length; i++) {
-            if (token !== currentTypewriterToken) return;
-
-            const char = text[i];
-            caret.insertAdjacentText('beforebegin', char);
-
-            // Ultra-snappy, organic non-linear typing
-            let delay = 1 + Math.floor(Math.random() * 4); // Base: 1-5ms
-
-            if (char === '.' || char === '!' || char === '?') {
-                delay = 35 + Math.floor(Math.random() * 20); // 35-55ms at sentence end
-            } else if (char === ',' || char === ';' || char === ':') {
-                delay = 16 + Math.floor(Math.random() * 14); // 16-30ms at comma
-            } else if (char === ' ') {
-                delay = 3 + Math.floor(Math.random() * 3);
-            }
-
-            await sleep(delay);
+        // Join already in-flight request instead of firing duplicate overlapping generations
+        if (state.isLoadingBatch && _batchInFlightPromise && !forceReroll) {
+            return _batchInFlightPromise;
         }
 
-        if (token === currentTypewriterToken) {
-            await sleep(20);
-            caret.remove();
+        const seq = ++_batchReqSeq;
+        state.isLoadingBatch = true;
+        const rerollBtn = $('#btn-dashboard-reroll-batch');
+        const heroEl = $('.discovery-split-hero');
+        if (rerollBtn) {
+            rerollBtn.classList.add('loading');
+            rerollBtn.disabled = true;
         }
-    }
+        if (heroEl) heroEl.classList.add('is-loading');
 
-    async function runDiscoveryIntuitionTypewriter(modelEl, modelText) {
-        const token = ++currentTypewriterToken;
-        if (modelEl) modelEl.innerHTML = '';
-
-        if (modelEl && modelText) {
-            await streamTextNonLinear(modelEl, modelText, token);
-        }
-    }
-
-    // ─── FLIP Smooth Motion Helper (Zero-Jump Fluid Layout Shifts) ───
-    function smoothFlipAnimate(elementsToTrack, updateDomFn) {
-        const snapshots = elementsToTrack.map(el => {
-            if (!el) return null;
-            return { el, rect: el.getBoundingClientRect() };
-        }).filter(Boolean);
-
-        updateDomFn();
-
-        requestAnimationFrame(() => {
-            snapshots.forEach(({ el, rect: firstRect }) => {
-                const lastRect = el.getBoundingClientRect();
-                const deltaX = firstRect.left - lastRect.left;
-                const deltaY = firstRect.top - lastRect.top;
-
-                if (Math.abs(deltaY) > 0.5 || Math.abs(deltaX) > 0.5) {
-                    el.style.transition = 'none';
-                    el.style.transform = `translate(${deltaX}px, ${deltaY}px)`;
-
-                    requestAnimationFrame(() => {
-                        el.style.transition = 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)';
-                        el.style.transform = 'translate(0, 0)';
-                        setTimeout(() => {
-                            if (el.style.transform === 'translate(0px, 0px)' || el.style.transform === 'translate(0, 0)') {
-                                el.style.transform = '';
-                                el.style.transition = '';
-                            }
-                        }, 420);
-                    });
+        const promise = (async () => {
+            try {
+                const data = await api('POST', '/api/topics/batch-suggest', { force: Boolean(forceReroll) });
+                // Ignore stale responses or if user already entered an active Focus session
+                if (seq !== _batchReqSeq || (state.concept && state.concept.status === 'active')) {
+                    return;
                 }
-            });
+                state.batchProposals = data.proposals || {};
+                state.concept = state.batchProposals[state.activeVector] || Object.values(state.batchProposals)[0] || null;
+                state.coldStartActive = false;
+            } catch (err) {
+                if (seq === _batchReqSeq) {
+                    showToast(err.message || t('errors.server_down'));
+                }
+            } finally {
+                if (seq === _batchReqSeq) {
+                    state.isLoadingBatch = false;
+                    _batchInFlightPromise = null;
+                    if (rerollBtn) {
+                        rerollBtn.classList.remove('loading');
+                        rerollBtn.disabled = false;
+                    }
+                    if (heroEl) heroEl.classList.remove('is-loading');
+                    if (!(state.concept && state.concept.status === 'active')) {
+                        renderDashboard('discovery');
+                        showView('DASHBOARD');
+                    }
+                }
+            }
+        })();
+
+        _batchInFlightPromise = promise;
+        return promise;
+    }
+
+    function applyDiscoveryContentSmooth(elements) {
+        elements.forEach(el => {
+            if (!el) return;
+            el.classList.remove('animate-fade-in-up');
+            void el.offsetWidth;
+            el.classList.add('animate-fade-in-up');
         });
     }
 
@@ -1163,14 +1130,14 @@
             const fModel = $('#focus-concept-model');
 
             if (state.concept) {
-                const catText = state.concept.domain || 'General';
+                const catText = sanitizeDashes(state.concept.domain || 'General');
                 const formattedDomain = catText.charAt(0).toUpperCase() + catText.slice(1).toLowerCase();
-                if (fTitle) fTitle.textContent = state.concept.title;
+                if (fTitle) fTitle.textContent = sanitizeDashes(state.concept.title);
                 if (fDomain) fDomain.textContent = formattedDomain;
-                if (fInlineTitle) fInlineTitle.textContent = state.concept.title;
+                if (fInlineTitle) fInlineTitle.textContent = sanitizeDashes(state.concept.title);
                 if (fInlineDomain) fInlineDomain.textContent = formattedDomain;
                 if (fInlineHook) {
-                    const hookTxt = (state.concept.summary || '').trim();
+                    const hookTxt = sanitizeDashes((state.concept.summary || '').trim());
                     fInlineHook.textContent = hookTxt;
                     fInlineHook.hidden = !hookTxt;
                 }
@@ -1197,12 +1164,14 @@
             document.body.removeAttribute('data-focus-active');
 
             // Resolve concept for active vector from batch proposals if available
-            if (state.batchProposals && state.batchProposals[state.activeVector]) {
-                state.concept = state.batchProposals[state.activeVector];
+            if (state.batchProposals && Object.keys(state.batchProposals).length > 0) {
+                state.concept = state.batchProposals[state.activeVector] || Object.values(state.batchProposals)[0] || null;
             }
 
             if (!state.concept) {
-                loadBatchSuggestions();
+                if (!state.isLoadingBatch) {
+                    loadBatchSuggestions(false);
+                }
                 return;
             }
 
@@ -1219,34 +1188,20 @@
             const dReasonBox = $('.discovery-reason-box');
             const dModel = $('#discovery-concept-model');
 
-            // Track only external elements pushed by layout shift
-            const trackElements = [
-                $('.discovery-actions'),
-                $('.vector-switcher-bar')
-            ];
+            if (state.concept) {
+                if (dDomain) dDomain.textContent = sanitizeDashes(state.concept.domain || 'General');
+                if (dTitle) dTitle.textContent = sanitizeDashes(state.concept.title || '');
+                if (dReason) dReason.textContent = sanitizeDashes(state.concept.summary || '');
+                if (dModel) dModel.textContent = sanitizeDashes(state.concept.intuitive_model || state.concept.summary || '');
+            } else {
+                if (dDomain) dDomain.textContent = 'System';
+                if (dTitle) dTitle.textContent = 'Błąd Generowania';
+                if (dReason) dReason.textContent = 'Nie udało się pobrać tematów. Spróbuj ponownie.';
+                if (dModel) dModel.textContent = '';
+            }
 
-            smoothFlipAnimate(trackElements, () => {
-                if (state.concept) {
-                    if (dDomain) dDomain.textContent = state.concept.domain || 'General';
-                    if (dTitle) dTitle.textContent = state.concept.title;
-                    if (dReason) dReason.textContent = state.concept.summary || '';
-                } else {
-                    if (dDomain) dDomain.textContent = 'System';
-                    if (dTitle) dTitle.textContent = 'Błąd Generowania';
-                    if (dReason) dReason.textContent = 'Nie udało się pobrać tematów. Spróbuj wygenerować ponownie za pomocą przycisku na dole ekranu.';
-                }
-
-                // Trigger smooth 60fps fade-in-up emerging from below without blinking
-                [dDomain, dTitle, dReasonBox].forEach(el => {
-                    if (!el) return;
-                    el.classList.remove('animate-fade-in-up');
-                    void el.offsetWidth;
-                    el.classList.add('animate-fade-in-up');
-                });
-            });
-
-            // Stream Intuicja on the right with organic typewriter
-            runDiscoveryIntuitionTypewriter(dModel, state.concept ? (state.concept.intuitive_model || '') : '');
+            // Crisp zero-jump GPU-only fade transition (no typewriter height jumping!)
+            applyDiscoveryContentSmooth([dDomain, dTitle, dReasonBox, dModel]);
         }
     }
 
@@ -1268,38 +1223,8 @@
 
         if (!mainEl || !stickyHero) return;
 
-        // On mobile (<= 768px): silky 60fps GPU-only cover lift & fade (transform + opacity only!)
+        // On mobile (<= 768px): clean static editorial header, zero scroll-hijacking or empty cover gap
         if (window.innerWidth <= 768) {
-            const cover = $('#focus-cover-hero');
-            const cueBtn = $('#btn-focus-cover-scroll');
-            if (!cover) return;
-            cover.style.transform = '';
-            cover.style.opacity = '1';
-            if (cueBtn) cueBtn.style.opacity = '1';
-
-            let mTick = false;
-            function updateMobileCover() {
-                const p = Math.min(Math.max(mainEl.scrollTop / 240, 0), 1);
-                cover.style.transform = `translate3d(0, ${(-p * 24).toFixed(1)}px, 0) scale(${(1 - p * 0.04).toFixed(3)})`;
-                cover.style.opacity = `${(1 - p * 0.72).toFixed(3)}`;
-                if (cueBtn) cueBtn.style.opacity = `${Math.max(1 - p * 3.2, 0).toFixed(2)}`;
-            }
-            function onMobileScroll() {
-                if (!mTick) {
-                    requestAnimationFrame(() => {
-                        updateMobileCover();
-                        mTick = false;
-                    });
-                    mTick = true;
-                }
-            }
-            mainEl.addEventListener('scroll', onMobileScroll, { passive: true });
-            _focusScrollCleanup = () => {
-                mainEl.removeEventListener('scroll', onMobileScroll);
-                cover.style.transform = '';
-                cover.style.opacity = '';
-                if (cueBtn) cueBtn.style.opacity = '';
-            };
             return;
         }
 
@@ -1644,7 +1569,7 @@
                     const pill = document.createElement('button');
                     pill.type = 'button';
                     pill.className = 'related-pill';
-                    pill.textContent = rc.title;
+                    pill.textContent = sanitizeDashes(rc.title);
                     pill.addEventListener('click', () => {
                         if (!state.isStreaming) {
                             const promptText = langCode === 'pl'
@@ -1665,7 +1590,7 @@
             const ess = state.concept?.essence || '';
             if (ess.trim()) {
                 essCard.hidden = false;
-                essText.textContent = ess;
+                essText.textContent = sanitizeDashes(ess);
             } else {
                 essCard.hidden = true;
             }
@@ -1695,7 +1620,7 @@
         const bubble = document.createElement('div');
         bubble.className = 'rh-msg__bubble';
         if (role === 'user') {
-            bubble.textContent = content;
+            bubble.textContent = sanitizeDashes(content);
         } else {
             bubble.innerHTML = renderMarkdown(content) + (streaming ? '<span class="rh-streaming-cursor"></span>' : '');
         }
@@ -1825,7 +1750,7 @@
             btn.type = 'button';
             btn.className = 'rh-chip';
             btn.disabled = Boolean(state.isStreaming);
-            btn.textContent = chipText;
+            btn.textContent = sanitizeDashes(chipText);
             btn.addEventListener('click', () => {
                 if (!state.isStreaming) {
                     sendRabbitHoleTurn(chipText, 'free');
@@ -2011,7 +1936,7 @@
                         const b = document.createElement('button');
                         b.type = 'button';
                         b.className = 'incursion-node-chip';
-                        b.textContent = it.title;
+                        b.textContent = sanitizeDashes(it.title);
                         b.addEventListener('click', () => {
                             const target = _incursionNextSlot === 'a' ? $('#input-incursion-a') : $('#input-incursion-b');
                             if (target) target.value = it.title;
@@ -2057,7 +1982,7 @@
         try {
             const p = await api('POST', '/api/paradox');
             state.currentParadox = p;
-            if ($('#paradox-question')) $('#paradox-question').textContent = p.question || '';
+            if ($('#paradox-question')) $('#paradox-question').textContent = sanitizeDashes(p.question || '');
             const optsEl = $('#paradox-options');
             if (optsEl) {
                 optsEl.innerHTML = '';
@@ -2065,7 +1990,7 @@
                     const btn = document.createElement('button');
                     btn.type = 'button';
                     btn.className = 'paradox-option';
-                    btn.textContent = optText;
+                    btn.textContent = sanitizeDashes(optText);
                     btn.addEventListener('click', () => {
                         const allBtns = $$('#paradox-options .paradox-option');
                         allBtns.forEach((b, i) => {
@@ -2077,7 +2002,7 @@
                         if (verdictEl) {
                             verdictEl.textContent = (idx === p.correct_index) ? t('paradox.hit_label') : t('paradox.miss_label');
                         }
-                        if ($('#paradox-reveal-title')) $('#paradox-reveal-title').textContent = p.reveal_title || '';
+                        if ($('#paradox-reveal-title')) $('#paradox-reveal-title').textContent = sanitizeDashes(p.reveal_title || '');
                         if ($('#paradox-reveal-body')) $('#paradox-reveal-body').innerHTML = renderMarkdown(p.reveal_explanation || '');
                         if (revealBox) revealBox.hidden = false;
                         if (diveBtn) diveBtn.hidden = false;
@@ -2120,9 +2045,28 @@
                         <button class="btn btn--small btn--ghost btn-dismiss" data-id="${s.id}">✕</button>
                     </div>
                 `;
-                item.querySelector('.btn-unpack').addEventListener('click', () => {
+                item.querySelector('.btn-unpack').addEventListener('click', async () => {
                     $('#spark-modal-backdrop').hidden = true;
-                    triggerSuggestion('spark', null, s.id);
+                    setGlobalLoading(true, 'loading.generating');
+                    try {
+                        const res = await api('POST', '/api/topics/from-thought', {
+                            thought: s.raw_text,
+                            language: langCode
+                        });
+                        await api('POST', `/api/sparks/${s.id}/dismiss`).catch(() => {});
+                        state.concept = res.concept;
+                        state.prompt = res.prompt;
+                        state.messages = res.messages || [];
+                        state.chips = res.chips || [];
+                        state.relatedConcepts = res.related_concepts || [];
+                        state.coldStartActive = false;
+                        renderDashboard('focus');
+                        showView('DASHBOARD');
+                    } catch (err) {
+                        showToast(err.message || t('errors.server_down'));
+                    } finally {
+                        setGlobalLoading(false);
+                    }
                 });
                 item.querySelector('.btn-dismiss').addEventListener('click', async () => {
                     await api('POST', `/api/sparks/${s.id}/dismiss`).catch(() => {});
@@ -2698,22 +2642,32 @@
             $('#btn-focus-abandon')?.click();
         });
 
-        // Mobile Left/Right Swipe Gesture to flip between 4 Curiosity Vectors!
+        // Mobile Left/Right Swipe Gesture to flip between 4 Curiosity Vectors (strict threshold to prevent accidental flips)
         const discoveryStage = $('#dashboard-stage-discovery');
         if (discoveryStage) {
             const vectorOrder = ['adjacent', 'deep_dive', 'cross_domain', 'mental_fog'];
             let touchStartX = 0;
             let touchStartY = 0;
+            let swipeEligible = false;
             discoveryStage.addEventListener('touchstart', (e) => {
-                if (e.touches.length !== 1) return;
+                if (e.touches.length !== 1 || state.isLoadingBatch) {
+                    swipeEligible = false;
+                    return;
+                }
+                if (e.target.closest('button, a, input, textarea, select')) {
+                    swipeEligible = false;
+                    return;
+                }
+                swipeEligible = true;
                 touchStartX = e.touches[0].clientX;
                 touchStartY = e.touches[0].clientY;
             }, { passive: true });
             discoveryStage.addEventListener('touchend', (e) => {
-                if (e.changedTouches.length !== 1) return;
+                if (!swipeEligible || e.changedTouches.length !== 1) return;
+                swipeEligible = false;
                 const dx = e.changedTouches[0].clientX - touchStartX;
                 const dy = e.changedTouches[0].clientY - touchStartY;
-                if (Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                if (Math.abs(dx) > 72 && Math.abs(dx) > Math.abs(dy) * 2.1) {
                     const idx = vectorOrder.indexOf(state.activeVector);
                     if (idx !== -1) {
                         const nextIdx = dx < 0
@@ -2768,7 +2722,8 @@
                 showToast(t('focus_card.abandon_toast'));
                 state.concept = null;
                 state.prompt = null;
-                await loadBatchSuggestions(true);
+                state.batchProposals = null;
+                await loadBatchSuggestions(false);
             } catch (err) {
                 showToast(err.message || t('errors.server_down'));
             } finally {
@@ -2833,7 +2788,17 @@
             if (subtitle) {
                 subtitle.textContent = t('complete_modal.subtitle', { topic: state.concept.title });
             }
+            const optDetails = $('#complete-modal-backdrop .sheet-optional-details');
+            if (optDetails) optDetails.open = false;
             $('#complete-modal-backdrop').hidden = false;
+        });
+
+        // Tap outside backdrop to dismiss any native bottom sheet / modal
+        ['#spark-modal-backdrop', '#complete-modal-backdrop', '#incursion-modal-backdrop', '#paradox-modal-backdrop'].forEach(sel => {
+            const backdrop = $(sel);
+            backdrop?.addEventListener('click', (e) => {
+                if (e.target === backdrop) backdrop.hidden = true;
+            });
         });
 
         // Complete Session Modal Trigger
@@ -2890,7 +2855,7 @@
                     if (stageDiscovery) stageDiscovery.hidden = false;
                     if (stageFocus) stageFocus.hidden = true;
                     document.body.removeAttribute('data-focus-active');
-                    await loadBatchSuggestions(true);
+                    await loadBatchSuggestions(false);
                 }
             } catch (err) {
                 showToast(err.message);
@@ -3031,7 +2996,7 @@
     function escapeHtml(str) {
         if (!str) return '';
         const p = document.createElement('p');
-        p.textContent = str;
+        p.textContent = sanitizeDashes(String(str));
         return p.innerHTML;
     }
 

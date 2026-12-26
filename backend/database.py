@@ -1,5 +1,5 @@
 """
-CuriosityEngine — Database Layer.
+CuriosityEngine - Database Layer.
 Full Graph & Vector Knowledge Architecture:
 - concepts (knowledge nodes)
 - sparks (quick side-thoughts / sparks inbox)
@@ -460,6 +460,35 @@ def get_recent_concepts(limit: int = 10) -> List[Dict[str, Any]]:
     conn = get_connection()
     rows = conn.execute(
         "SELECT * FROM concepts WHERE status IN ('mastered', 'active') ORDER BY COALESCE(mastered_at, created_at) DESC LIMIT ?",
+        (limit,)
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def get_recent_user_questions(limit: int = 12) -> List[Dict[str, Any]]:
+    """Return recent user-authored Rabbit-Hole questions with their concept titles for taste & depth calibration."""
+    conn = get_connection()
+    rows = conn.execute(
+        """SELECT m.content, c.title as concept_title, c.domain as concept_domain
+           FROM session_messages m
+           JOIN concepts c ON m.concept_id = c.id
+           WHERE m.role = 'user' AND LENGTH(TRIM(m.content)) >= 6
+           ORDER BY m.id DESC LIMIT ?""",
+        (limit,)
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def get_skipped_or_abandoned_concepts(limit: int = 15) -> List[Dict[str, Any]]:
+    """Return concepts explicitly skipped or abandoned so the engine learns what fails to engage the user."""
+    conn = get_connection()
+    rows = conn.execute(
+        """SELECT id, title, domain, source_mode, status
+           FROM concepts
+           WHERE status IN ('skipped', 'abandoned')
+           ORDER BY id DESC LIMIT ?""",
         (limit,)
     ).fetchall()
     conn.close()
