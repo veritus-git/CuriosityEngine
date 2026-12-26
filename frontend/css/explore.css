@@ -3,6 +3,13 @@
    Minimalist, editorial, distraction-free.
    ============================================ */
 
+/* --- Mobile Focus Topbar Controls (Hidden on Desktop) --- */
+.mobile-focus-back-btn,
+.mobile-focus-finish-btn,
+.vector-pill__text--mobile {
+    display: none;
+}
+
 /* --- Discovery Minimalist Special Modes Row --- */
 .discovery-special-row {
     display: flex;

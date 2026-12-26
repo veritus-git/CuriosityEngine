@@ -153,7 +153,11 @@
         "custom_spark": "Custom Spark",
         "custom_spark_desc": "Type any topic or question",
         "input_placeholder": "What are you curious about?",
-        "input_submit": "Generate concept"
+        "input_submit": "Generate concept",
+        "adjacent_short": "Bridge",
+        "deep_dive_short": "Deeper",
+        "cross_domain_short": "Galaxy",
+        "mental_fog_short": "Light"
     },
     "focus_card": {
         "proposal_badge": "Today's Suggestion",
@@ -181,7 +185,8 @@
         "abandon_btn": "Abandon Topic",
         "abandon_toast": "Topic has been abandoned.",
         "back_to_discovery_btn": "Back to topic choice",
-        "loading": "Generating concept..."
+        "loading": "Generating concept...",
+        "reroll_short": "Shuffle"
     },
     "complete_modal": {
         "title": "Complete Exploration Session",

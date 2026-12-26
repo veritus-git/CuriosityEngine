@@ -1795,6 +1795,7 @@
 
             modelEl.innerHTML = renderMarkdown(acc || state.concept?.summary || '');
             state.chips = finalChips;
+            state.isStreaming = false;
             renderRabbitHoleChips(finalChips);
         } catch (err) {
             modelEl.innerHTML = renderMarkdown(state.concept?.summary || '');
@@ -1837,6 +1838,9 @@
         if (inputEl) inputEl.disabled = busy;
         if (chipsEl) {
             chipsEl.hidden = busy || !(state.chips && state.chips.length > 0);
+            chipsEl.querySelectorAll('.rh-chip').forEach(b => {
+                b.disabled = busy;
+            });
         }
     }
 
@@ -1945,6 +1949,7 @@
             // Replace streaming element cleanly with final element + Save-as-Spark footer
             const finalEl = buildRabbitHoleMsgEl('assistant', acc, false);
             assistantEl.replaceWith(finalEl);
+            state.isStreaming = false;
             renderRabbitHoleChips(finalChips);
             if (mainEl) mainEl.scrollTop = mainEl.scrollHeight;
         } catch (err) {
@@ -2670,6 +2675,42 @@
         $('#btn-focus-cover-scroll')?.addEventListener('click', () => {
             $('#focus-reading-body')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
+
+        // Mobile Focus Topbar Actions (Finish & Back/Abandon)
+        $('#btn-mobile-focus-finish')?.addEventListener('click', () => {
+            $('#btn-focus-finish')?.click();
+        });
+        $('#btn-mobile-focus-abandon')?.addEventListener('click', () => {
+            $('#btn-focus-abandon')?.click();
+        });
+
+        // Mobile Left/Right Swipe Gesture to flip between 4 Curiosity Vectors!
+        const discoveryStage = $('#dashboard-stage-discovery');
+        if (discoveryStage) {
+            const vectorOrder = ['adjacent', 'deep_dive', 'cross_domain', 'mental_fog'];
+            let touchStartX = 0;
+            let touchStartY = 0;
+            discoveryStage.addEventListener('touchstart', (e) => {
+                if (e.touches.length !== 1) return;
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+            }, { passive: true });
+            discoveryStage.addEventListener('touchend', (e) => {
+                if (e.changedTouches.length !== 1) return;
+                const dx = e.changedTouches[0].clientX - touchStartX;
+                const dy = e.changedTouches[0].clientY - touchStartY;
+                if (Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                    const idx = vectorOrder.indexOf(state.activeVector);
+                    if (idx !== -1) {
+                        const nextIdx = dx < 0
+                            ? (idx + 1) % vectorOrder.length
+                            : (idx - 1 + vectorOrder.length) % vectorOrder.length;
+                        state.activeVector = vectorOrder[nextIdx];
+                        renderDashboard('discovery');
+                    }
+                }
+            }, { passive: true });
+        }
 
         $('#btn-discovery-save-spark')?.addEventListener('click', async () => {
             if (!state.concept) return;

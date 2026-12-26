@@ -30,8 +30,8 @@
     <link rel="stylesheet" href="/css/onboarding.css?v=3">
     <link rel="stylesheet" href="/css/dashboard.css?v=3">
     <link rel="stylesheet" href="/css/focus.css?v=14">
-    <link rel="stylesheet" href="/css/explore.css?v=2">
-    <link rel="stylesheet" href="/css/mobile.css?v=3">
+    <link rel="stylesheet" href="/css/explore.css?v=3">
+    <link rel="stylesheet" href="/css/mobile.css?v=4">
 </head>
 
 <body>
@@ -50,6 +50,11 @@
         <!-- Top Navigation Bar -->
         <header class="topbar" id="topbar">
             <div class="topbar__left">
+                <button type="button" class="mobile-focus-back-btn" id="btn-mobile-focus-abandon" aria-label="Abandon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
                 <a href="#" class="brand" id="nav-brand">
                     <img src="/assets/logo.png" alt="CuriosityEngine" class="brand__logo-img">
                     <span class="brand__name" data-i18n="nav.brand">CuriosityEngine</span>
@@ -58,6 +63,11 @@
             </div>
 
             <nav class="topbar__nav">
+                <!-- Mobile Focus Finish Pill (Visible ONLY on mobile during active Focus session) -->
+                <button type="button" class="mobile-focus-finish-btn" id="btn-mobile-focus-finish">
+                    <span aria-hidden="true">✓</span>
+                    <span data-i18n="focus_card.finish_btn"></span>
+                </button>
                 <!-- Nav links (Only shown when authenticated on dashboard/constellation/history) -->
                 <div class="topbar__nav-links" id="topbar-nav-links" hidden>
                     <button class="topbar__btn" id="btn-nav-sparks" aria-label="Spark Inbox" title="Spark Inbox">
@@ -707,7 +717,8 @@
                                             <path d="M15.41 6.51l-6.82 3.98"></path>
                                         </svg>
                                     </span>
-                                    <span class="vector-pill__text" data-i18n="compass.adjacent"></span>
+                                    <span class="vector-pill__text vector-pill__text--desktop" data-i18n="compass.adjacent"></span>
+                                    <span class="vector-pill__text vector-pill__text--mobile" data-i18n="compass.adjacent_short"></span>
                                 </button>
                                 <button type="button" class="vector-pill" data-vector="deep_dive">
                                     <span class="vector-pill__icon">
@@ -718,7 +729,8 @@
                                             <polyline points="7 6 12 11 17 6"></polyline>
                                         </svg>
                                     </span>
-                                    <span class="vector-pill__text" data-i18n="compass.deep_dive"></span>
+                                    <span class="vector-pill__text vector-pill__text--desktop" data-i18n="compass.deep_dive"></span>
+                                    <span class="vector-pill__text vector-pill__text--mobile" data-i18n="compass.deep_dive_short"></span>
                                 </button>
                                 <button type="button" class="vector-pill" data-vector="cross_domain">
                                     <span class="vector-pill__icon">
@@ -730,7 +742,8 @@
                                             <path d="M2 12h20"></path>
                                         </svg>
                                     </span>
-                                    <span class="vector-pill__text" data-i18n="compass.cross_domain"></span>
+                                    <span class="vector-pill__text vector-pill__text--desktop" data-i18n="compass.cross_domain"></span>
+                                    <span class="vector-pill__text vector-pill__text--mobile" data-i18n="compass.cross_domain_short"></span>
                                 </button>
                                 <button type="button" class="vector-pill" data-vector="mental_fog">
                                     <span class="vector-pill__icon">
@@ -740,7 +753,8 @@
                                             <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
                                         </svg>
                                     </span>
-                                    <span class="vector-pill__text" data-i18n="compass.mental_fog"></span>
+                                    <span class="vector-pill__text vector-pill__text--desktop" data-i18n="compass.mental_fog"></span>
+                                    <span class="vector-pill__text vector-pill__text--mobile" data-i18n="compass.mental_fog_short"></span>
                                 </button>
                             </div>
                             <div class="discovery-special-row">
@@ -758,7 +772,8 @@
                                         stroke-linejoin="round">
                                         <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
                                     </svg>
-                                    <span class="btn-text-reroll__label" data-i18n="focus_card.reroll_batch_btn"></span>
+                                    <span class="btn-text-reroll__label vector-pill__text--desktop" data-i18n="focus_card.reroll_batch_btn"></span>
+                                    <span class="btn-text-reroll__label vector-pill__text--mobile" data-i18n="focus_card.reroll_short"></span>
                                     <span class="btn__loader" aria-hidden="true"></span>
                                 </button>
                             </div>
@@ -1112,7 +1127,7 @@
         </div>
         <!-- Application Scripts -->
     <script src="/js/router.js?v=3"></script>
-    <script src="/app.js?v=18"></script>
+    <script src="/app.js?v=19"></script>
 </body>
 
 </html>

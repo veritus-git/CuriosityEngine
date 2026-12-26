@@ -153,7 +153,11 @@
         "custom_spark": "Własny Impuls",
         "custom_spark_desc": "Wpisz dowolne pytanie lub hasło",
         "input_placeholder": "Co Cię intryguje?",
-        "input_submit": "Generuj temat"
+        "input_submit": "Generuj temat",
+        "adjacent_short": "Most",
+        "deep_dive_short": "Głębiej",
+        "cross_domain_short": "Galaktyka",
+        "mental_fog_short": "Lekko"
     },
     "focus_card": {
         "proposal_badge": "Dzisiejsza Propozycja",
@@ -181,7 +185,8 @@
         "abandon_btn": "Porzuć temat",
         "abandon_toast": "Temat został porzucony.",
         "back_to_discovery_btn": "Wróć do wyboru tematu",
-        "loading": "Generowanie propozycji..."
+        "loading": "Generowanie propozycji...",
+        "reroll_short": "Inne"
     },
     "complete_modal": {
         "title": "Domknięcie Sesji",
