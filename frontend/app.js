@@ -990,9 +990,8 @@
     }
 
     async function triggerStarterSelection(title, domain, summary) {
-        setGlobalLoading(true, 'loading.generating');
         try {
-            const res = await api('POST', '/api/topics/select-starter', {
+            const res = await api('POST', '/api/topics/select-starter-fast', {
                 title: title,
                 domain: domain || 'General',
                 summary: summary || ''
@@ -1006,10 +1005,11 @@
             state.coldStartActive = false;
             renderDashboard('focus');
             showView('DASHBOARD');
+            if (res.needs_intro && state.concept?.id) {
+                streamActiveIntro(state.concept.id);
+            }
         } catch (err) {
             showToast(err.message || t('errors.server_down'));
-        } finally {
-            setGlobalLoading(false);
         }
     }
 
@@ -1150,7 +1150,7 @@
             const fDomain = $('#focus-concept-domain');
             const fInlineTitle = $('#focus-inline-title');
             const fInlineDomain = $('#focus-inline-domain');
-            const fPrompt = $('#prompt-card-content');
+            const fInlineHook = $('#focus-inline-hook');
             const fModel = $('#focus-concept-model');
 
             if (state.concept) {
@@ -1160,16 +1160,23 @@
                 if (fDomain) fDomain.textContent = formattedDomain;
                 if (fInlineTitle) fInlineTitle.textContent = state.concept.title;
                 if (fInlineDomain) fInlineDomain.textContent = formattedDomain;
-                if (fModel) fModel.innerHTML = renderMarkdown(state.concept.intuitive_model || '');
+                if (fInlineHook) {
+                    const hookTxt = (state.concept.summary || '').trim();
+                    fInlineHook.textContent = hookTxt;
+                    fInlineHook.hidden = !hookTxt;
+                }
+                if (fModel) {
+                    const introTxt = (state.concept.intuitive_model || '').trim();
+                    fModel.innerHTML = introTxt ? renderMarkdown(introTxt) : '';
+                }
             }
-            if (fPrompt) fPrompt.textContent = state.prompt || '';
 
             renderRabbitHole();
 
             document.body.setAttribute('data-vector-theme', state.concept?.source_mode || state.activeVector || 'adjacent');
             document.body.setAttribute('data-focus-active', '');
 
-            // Reset scroll position and initialize scroll-driven hero shrink (desktop only)
+            // Reset scroll position and initialize 60fps cover / hero animation
             const mainEl = $('#main');
             if (mainEl) mainEl.scrollTop = 0;
             initFocusHeroScroll();
@@ -1252,8 +1259,38 @@
 
         if (!mainEl || !stickyHero) return;
 
-        // On mobile (<= 768px), native inline header is used — zero scroll-jacking for 60 FPS!
+        // On mobile (<= 768px): silky 60fps GPU-only cover lift & fade (transform + opacity only!)
         if (window.innerWidth <= 768) {
+            const cover = $('#focus-cover-hero');
+            const cueBtn = $('#btn-focus-cover-scroll');
+            if (!cover) return;
+            cover.style.transform = '';
+            cover.style.opacity = '1';
+            if (cueBtn) cueBtn.style.opacity = '1';
+
+            let mTick = false;
+            function updateMobileCover() {
+                const p = Math.min(Math.max(mainEl.scrollTop / 240, 0), 1);
+                cover.style.transform = `translate3d(0, ${(-p * 24).toFixed(1)}px, 0) scale(${(1 - p * 0.04).toFixed(3)})`;
+                cover.style.opacity = `${(1 - p * 0.72).toFixed(3)}`;
+                if (cueBtn) cueBtn.style.opacity = `${Math.max(1 - p * 3.2, 0).toFixed(2)}`;
+            }
+            function onMobileScroll() {
+                if (!mTick) {
+                    requestAnimationFrame(() => {
+                        updateMobileCover();
+                        mTick = false;
+                    });
+                    mTick = true;
+                }
+            }
+            mainEl.addEventListener('scroll', onMobileScroll, { passive: true });
+            _focusScrollCleanup = () => {
+                mainEl.removeEventListener('scroll', onMobileScroll);
+                cover.style.transform = '';
+                cover.style.opacity = '';
+                if (cueBtn) cueBtn.style.opacity = '';
+            };
             return;
         }
 
@@ -1683,11 +1720,97 @@
         return wrap;
     }
 
+    function thinkingIndicatorHtml() {
+        return `<div class="rh-thinking-pill"><span>${escapeHtml(t('chat.thinking'))}</span><span class="rh-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
+    }
+
+    async function streamActiveIntro(conceptId) {
+        if (!conceptId || state.isStreaming) return;
+        const modelEl = $('#focus-concept-model');
+        if (!modelEl) return;
+
+        setRabbitHoleBusy(true);
+        modelEl.innerHTML = thinkingIndicatorHtml();
+
+        let acc = '';
+        let lastRender = 0;
+
+        try {
+            const token = localStorage.getItem('curiosity_token');
+            const res = await fetch(`/api/topics/${conceptId}/intro/stream`, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'text/event-stream',
+                    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+                }
+            });
+
+            if (!res.ok) {
+                throw new Error(`Intro stream failed (${res.status})`);
+            }
+
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let sseBuf = '';
+            let finalChips = [];
+
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                sseBuf += decoder.decode(value, { stream: true });
+
+                const frames = sseBuf.split('\n\n');
+                sseBuf = frames.pop() || '';
+
+                for (const frame of frames) {
+                    let evName = 'message';
+                    let dataLine = '';
+                    for (const line of frame.split('\n')) {
+                        if (line.startsWith('event:')) evName = line.slice(6).trim();
+                        else if (line.startsWith('data:')) dataLine += line.slice(5).trim();
+                    }
+                    if (!dataLine) continue;
+                    let payload = null;
+                    try { payload = JSON.parse(dataLine); } catch (_) { continue; }
+
+                    if (evName === 'delta' && payload.delta) {
+                        acc += payload.delta;
+                        const now = performance.now();
+                        if (now - lastRender > 55) {
+                            lastRender = now;
+                            modelEl.innerHTML = renderMarkdown(acc) + '<span class="rh-streaming-cursor"></span>';
+                        }
+                    } else if (evName === 'done') {
+                        if (payload.concept) {
+                            state.concept = payload.concept;
+                            if (payload.concept.intuitive_model) acc = payload.concept.intuitive_model;
+                        }
+                        if (Array.isArray(payload.chips)) finalChips = payload.chips;
+                        if (Array.isArray(payload.related_concepts)) state.relatedConcepts = payload.related_concepts;
+                    } else if (evName === 'error') {
+                        throw new Error(payload.error || t('errors.server_down'));
+                    }
+                }
+            }
+
+            modelEl.innerHTML = renderMarkdown(acc || state.concept?.summary || '');
+            state.chips = finalChips;
+            renderRabbitHoleChips(finalChips);
+        } catch (err) {
+            modelEl.innerHTML = renderMarkdown(state.concept?.summary || '');
+            showToast(err.message || t('errors.server_down'));
+        } finally {
+            setRabbitHoleBusy(false);
+        }
+    }
+
     function renderRabbitHoleChips(chips) {
         const chipsEl = $('#rabbit-hole-chips');
         if (!chipsEl) return;
         chipsEl.innerHTML = '';
-        (chips || []).forEach(chipText => {
+        const list = (chips || []).filter(Boolean);
+        chipsEl.hidden = Boolean(state.isStreaming) || list.length === 0;
+        list.forEach(chipText => {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'rh-chip';
@@ -1706,14 +1829,15 @@
         state.isStreaming = busy;
         const sendBtn = $('#btn-rabbit-hole-send');
         const inputEl = $('#rabbit-hole-input');
+        const chipsEl = $('#rabbit-hole-chips');
         if (sendBtn) {
             sendBtn.disabled = busy;
             sendBtn.classList.toggle('loading', busy);
         }
         if (inputEl) inputEl.disabled = busy;
-        $$('#rabbit-hole-chips .rh-chip, #rabbit-hole-lenses .rh-lens-pill').forEach(b => {
-            b.disabled = busy;
-        });
+        if (chipsEl) {
+            chipsEl.hidden = busy || !(state.chips && state.chips.length > 0);
+        }
     }
 
     async function sendRabbitHoleTurn(userText, mode = 'free', displayOverride = null) {
@@ -1735,12 +1859,13 @@
             threadEl.appendChild(buildRabbitHoleMsgEl('user', shownUser));
         }
 
-        const assistantEl = buildRabbitHoleMsgEl('assistant', t('chat.thinking'), true);
+        const assistantEl = buildRabbitHoleMsgEl('assistant', '', true);
+        const assistantBubble = assistantEl.querySelector('.rh-msg__bubble');
+        if (assistantBubble) assistantBubble.innerHTML = thinkingIndicatorHtml();
         if (threadEl) {
             threadEl.appendChild(assistantEl);
             if (mainEl) mainEl.scrollTop = mainEl.scrollHeight;
         }
-        const assistantBubble = assistantEl.querySelector('.rh-msg__bubble');
 
         setRabbitHoleBusy(true);
         let acc = '';
@@ -2055,6 +2180,9 @@
                 if (data.state === 'CONCEPT_ACTIVE') {
                     renderDashboard('focus');
                     showView('DASHBOARD');
+                    if (data.needs_intro && state.concept?.id) {
+                        streamActiveIntro(state.concept.id);
+                    }
                 } else if (state.concept) {
                     renderDashboard('discovery');
                     showView('DASHBOARD');
@@ -2515,26 +2643,32 @@
         $('#btn-history-back')?.addEventListener('click', () => showView('DASHBOARD'));
         $('#btn-settings-back')?.addEventListener('click', () => showView('DASHBOARD'));
 
-        // Dashboard Stage 1: Discovery Actions
+        // Dashboard Stage 1: Discovery Actions (Instant activate + live SSE intro stream!)
         $('#btn-discovery-explore')?.addEventListener('click', async () => {
             if (!state.concept) return;
             const btn = $('#btn-discovery-explore');
             if (btn) btn.classList.add('loading');
-            setGlobalLoading(true, 'loading.connecting');
             try {
-                const res = await api('POST', `/api/topics/${state.concept.id}/accept`);
+                const res = await api('POST', `/api/topics/${state.concept.id}/activate`);
                 state.concept = res.concept;
                 state.prompt = res.prompt;
                 state.messages = res.messages || [];
                 state.chips = res.chips || [];
                 state.relatedConcepts = res.related_concepts || [];
                 renderDashboard('focus');
+                if (res.needs_intro && state.concept?.id) {
+                    streamActiveIntro(state.concept.id);
+                }
             } catch (err) {
                 showToast(err.message);
             } finally {
                 if (btn) btn.classList.remove('loading');
-                setGlobalLoading(false);
             }
+        });
+
+        // Cinematic mobile cover tap-to-scroll cue
+        $('#btn-focus-cover-scroll')?.addEventListener('click', () => {
+            $('#focus-reading-body')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
 
         $('#btn-discovery-save-spark')?.addEventListener('click', async () => {

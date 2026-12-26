@@ -34,6 +34,7 @@ from .engine import (
     complete_session_with_coexplored, get_learning_prompt,
     generate_dynamic_starter_cards, select_starter_topic,
     create_concept_from_user_thought, schedule_spark_embedding,
+    stream_concept_intro, activate_starter_fast,
     stream_rabbit_hole_turn, find_related_concepts_for_concept,
     pick_random_incursion_pair, trigger_incursion,
     generate_paradox_puzzle, adopt_paradox_as_session,
@@ -166,23 +167,15 @@ async def get_app_state(username: str = Depends(get_current_user_token)):
     messages = []
     chips = []
     related_concepts = []
+    needs_intro = False
 
     if active:
         state = "CONCEPT_ACTIVE"
         concept = active
-        # Auto-expand into full multi-section Markdown introduction if still short
-        if not concept.get("intuitive_model") or len(concept.get("intuitive_model", "").strip()) < 350:
-            try:
-                pkg = await generate_active_session_package(active["id"])
-                concept = pkg.get("concept") or concept
-                prompt = pkg.get("prompt") or get_learning_prompt(active["id"])
-                chips = pkg.get("chips") or _parse_concept_chips(concept)
-            except Exception:
-                prompt = get_learning_prompt(active["id"])
-                chips = _parse_concept_chips(concept)
-        else:
-            prompt = get_learning_prompt(active["id"])
-            chips = _parse_concept_chips(concept)
+        intro_text = (concept.get("intuitive_model") or "").strip()
+        needs_intro = len(intro_text) < 160
+        prompt = get_learning_prompt(active["id"])
+        chips = _parse_concept_chips(concept)
         messages = get_session_messages(active["id"], limit=60)
         if messages and messages[-1].get("chips"):
             chips = messages[-1]["chips"]
@@ -205,6 +198,7 @@ async def get_app_state(username: str = Depends(get_current_user_token)):
         "username": username,
         "concept": concept,
         "prompt": prompt,
+        "needs_intro": needs_intro,
         "messages": messages,
         "chips": chips,
         "related_concepts": related_concepts,
@@ -316,6 +310,60 @@ async def select_starter_concept(req: SelectStarterTopicRequest, username: str =
     except Exception as e:
         logger.exception("Error selecting starter topic")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/topics/select-starter-fast")
+async def select_starter_fast_route(req: SelectStarterTopicRequest, username: str = Depends(get_current_user_token)):
+    """Instantly activate a starter card so the frontend can open Focus immediately and stream the intro live."""
+    concept = activate_starter_fast(title=req.title, domain=req.domain, summary=req.summary)
+    return {
+        "concept": concept,
+        "prompt": get_learning_prompt(concept["id"]),
+        "needs_intro": True,
+        "chips": [],
+        "related_concepts": find_related_concepts_for_concept(concept, top_k=3),
+        "messages": [],
+        "state": "CONCEPT_ACTIVE",
+    }
+
+
+@app.post("/api/topics/{concept_id}/activate")
+async def activate_concept_fast(concept_id: int, username: str = Depends(get_current_user_token)):
+    """Instantly activate a suggested concept so Focus opens immediately and streams the intro live."""
+    concept = get_concept(concept_id)
+    if not concept:
+        raise HTTPException(status_code=404, detail="Concept not found")
+    update_concept_status(concept_id, "active")
+    archive_unselected_batch_proposals(exclude_id=concept_id)
+    updated = get_concept(concept_id)
+    msgs = get_session_messages(concept_id, limit=60)
+    needs_intro = len((updated.get("intuitive_model") or "").strip()) < 220
+    return {
+        "concept": updated,
+        "prompt": get_learning_prompt(concept_id),
+        "needs_intro": needs_intro,
+        "chips": _parse_concept_chips(updated),
+        "related_concepts": find_related_concepts_for_concept(updated, top_k=3),
+        "messages": msgs,
+        "state": "CONCEPT_ACTIVE",
+    }
+
+
+@app.post("/api/topics/{concept_id}/intro/stream")
+async def stream_topic_intro_route(concept_id: int, username: str = Depends(get_current_user_token)):
+    """Stream the short, punchy opening hook for an active concept live over SSE."""
+    ai_status = get_ai_status()
+    if not ai_status["configured"]:
+        raise HTTPException(status_code=400, detail="AI is not configured.")
+    return StreamingResponse(
+        stream_concept_intro(concept_id),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.post("/api/topics/{concept_id}/accept")

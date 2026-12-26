@@ -30,8 +30,8 @@
     <link rel="stylesheet" href="/css/onboarding.css?v=3">
     <link rel="stylesheet" href="/css/dashboard.css?v=3">
     <link rel="stylesheet" href="/css/focus.css?v=14">
-    <link rel="stylesheet" href="/css/explore.css?v=1">
-    <link rel="stylesheet" href="/css/mobile.css?v=2">
+    <link rel="stylesheet" href="/css/explore.css?v=2">
+    <link rel="stylesheet" href="/css/mobile.css?v=3">
 </head>
 
 <body>
@@ -772,100 +772,53 @@
 
                             <!-- Destination Article Content (Scrolls cleanly) -->
                             <div class="focus-article-wrap">
-                                <!-- Native Inline Header (Visible on Mobile for 60 FPS zero-jank scrolling) -->
-                                <div class="focus-inline-header" id="focus-inline-header">
-                                    <span class="focus-inline-domain" id="focus-inline-domain"></span>
-                                    <h1 class="focus-inline-title" id="focus-inline-title"></h1>
+                                <!-- Cinematic Breathing Mobile Cover Hero (60 FPS GPU transform on scroll) -->
+                                <div class="focus-cover-hero" id="focus-cover-hero">
+                                    <span class="focus-cover-domain" id="focus-inline-domain"></span>
+                                    <h1 class="focus-cover-title" id="focus-inline-title"></h1>
+                                    <p class="focus-cover-hook" id="focus-inline-hook"></p>
+                                    <button type="button" class="focus-cover-cue" id="btn-focus-cover-scroll">
+                                        <span data-i18n="focus_card.scroll_to_read"></span>
+                                        <span class="focus-cover-cue__arrow" aria-hidden="true">↓</span>
+                                    </button>
                                 </div>
 
-                                <!-- Semantic RAG Related Concepts Strip -->
-                                <div class="focus-related-strip" id="focus-related-strip" hidden>
-                                    <span class="focus-related-strip__label" data-i18n="chat.related_label"></span>
-                                    <div id="focus-related-pills" style="display:contents;"></div>
-                                </div>
-
-                                <!-- Saved Essence ("Aha!") Callout (Visible on mastered/reopened topics) -->
-                                <div class="focus-essence-card" id="focus-essence-card" hidden>
-                                    <span class="focus-essence-card__label" data-i18n="chat.essence_label"></span>
-                                    <p class="focus-essence-card__text" id="focus-essence-text"></p>
-                                </div>
-
-                                <!-- Borderless Fluid Markdown Document (Initial Hook) -->
-                                <article class="focus-article" id="focus-concept-model"></article>
-
-                                <!-- Built-in Interactive Rabbit-Hole Exploration Thread -->
-                                <section class="rabbit-hole-section" id="rabbit-hole-section" aria-label="Rabbit Hole Exploration">
-                                    <div class="rh-thread" id="rabbit-hole-thread"></div>
-
-                                    <div class="rh-controls-wrap">
-                                        <!-- Dynamic 1-Tap AI Follow-Up Chips -->
-                                        <div class="rh-chips-row" id="rabbit-hole-chips"></div>
-
-                                        <!-- Compact 1-Tap Cognitive Lenses -->
-                                        <div class="rh-lenses-row" id="rabbit-hole-lenses">
-                                            <button type="button" class="rh-lens-pill" data-lens="simpler" data-i18n="chat.quick_simpler"></button>
-                                            <button type="button" class="rh-lens-pill" data-lens="break_rule" data-i18n="chat.quick_break"></button>
-                                            <button type="button" class="rh-lens-pill" data-lens="real_world" data-i18n="chat.quick_example"></button>
-                                            <button type="button" class="rh-lens-pill" data-lens="connect" data-i18n="chat.quick_connect"></button>
-                                        </div>
-
-                                        <!-- Minimalist Pill Composer -->
-                                        <form class="rh-composer" id="rabbit-hole-form">
-                                            <input type="text" class="rh-composer__input" id="rabbit-hole-input"
-                                                autocomplete="off" data-i18n-placeholder="chat.input_placeholder">
-                                            <button type="submit" class="rh-composer__send" id="btn-rabbit-hole-send">
-                                                <span class="btn__text" data-i18n="chat.send_btn"></span>
-                                                <span class="btn__loader" aria-hidden="true"></span>
-                                            </button>
-                                        </form>
+                                <div class="focus-reading-body" id="focus-reading-body">
+                                    <!-- Semantic RAG Related Concepts Strip -->
+                                    <div class="focus-related-strip" id="focus-related-strip" hidden>
+                                        <span class="focus-related-strip__label" data-i18n="chat.related_label"></span>
+                                        <div id="focus-related-pills" style="display:contents;"></div>
                                     </div>
-                                </section>
 
-                                <!-- Optional External AI Prompt (Collapsed by default for clean minimalism) -->
-                                <details class="external-prompt-disclosure" id="external-prompt-disclosure">
-                                    <summary class="external-prompt-disclosure__summary">
-                                        <span aria-hidden="true">▸</span>
-                                        <span data-i18n="chat.external_prompt_toggle"></span>
-                                    </summary>
-                                    <div class="focus-prompt-section">
-                                        <div class="prompt-card-graphite" id="prompt-surface">
-                                            <div class="prompt-card__header">
-                                                <div class="prompt-card__tag-wrap">
-                                                    <span class="prompt-topbar-dot" aria-hidden="true"></span>
-                                                    <span class="prompt-topbar-tag" data-i18n="focus_card.prompt_header_label">AI Prompt</span>
-                                                </div>
-                                                <div class="prompt-card__actions">
-                                                    <span class="copy-feedback-toast" id="copy-feedback-toast"
-                                                        data-i18n="focus_card.prompt_copied" style="display: none;"></span>
-                                                    <button type="button" class="btn-copy-graphite" id="btn-copy-prompt"
-                                                        data-i18n-title="focus_card.copy_prompt_tooltip" aria-label="Copy prompt">
-                                                        <svg class="copy-icon-svg" viewBox="0 0 24 24" width="13" height="13"
-                                                            fill="none" stroke="currentColor" stroke-width="2"
-                                                            stroke-linecap="round" stroke-linejoin="round">
-                                                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                                                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                                                        </svg>
-                                                        <span data-i18n="focus_card.copy_prompt_tooltip"></span>
-                                                    </button>
-                                                </div>
-                                            </div>
-                                            <div class="prompt-card__body">
-                                                <p class="prompt-card__content" id="prompt-card-content"></p>
-                                            </div>
-                                        </div>
-                                        <div class="prompt-external-launchers">
-                                            <button type="button" class="launcher-btn" id="btn-launch-chatgpt" data-target="chatgpt">
-                                                <span data-i18n="focus_card.launch_chatgpt"></span>
-                                            </button>
-                                            <button type="button" class="launcher-btn" id="btn-launch-claude" data-target="claude">
-                                                <span data-i18n="focus_card.launch_claude"></span>
-                                            </button>
-                                            <button type="button" class="launcher-btn" id="btn-launch-gemini" data-target="gemini">
-                                                <span data-i18n="focus_card.launch_gemini"></span>
-                                            </button>
-                                        </div>
+                                    <!-- Saved Essence ("Aha!") Callout (Visible on mastered/reopened topics) -->
+                                    <div class="focus-essence-card" id="focus-essence-card" hidden>
+                                        <span class="focus-essence-card__label" data-i18n="chat.essence_label"></span>
+                                        <p class="focus-essence-card__text" id="focus-essence-text"></p>
                                     </div>
-                                </details>
+
+                                    <!-- Borderless Fluid Markdown Document (Initial Short Hook — Streams Live!) -->
+                                    <article class="focus-article" id="focus-concept-model"></article>
+
+                                    <!-- Built-in Interactive Rabbit-Hole Exploration Thread -->
+                                    <section class="rabbit-hole-section" id="rabbit-hole-section" aria-label="Rabbit Hole Exploration">
+                                        <div class="rh-thread" id="rabbit-hole-thread"></div>
+
+                                        <div class="rh-controls-wrap">
+                                            <!-- Dynamic 1-Tap AI Follow-Up Chips (3 short hooks, fade in cleanly) -->
+                                            <div class="rh-chips-row" id="rabbit-hole-chips"></div>
+
+                                            <!-- Minimalist Pill Composer -->
+                                            <form class="rh-composer" id="rabbit-hole-form">
+                                                <input type="text" class="rh-composer__input" id="rabbit-hole-input"
+                                                    autocomplete="off" data-i18n-placeholder="chat.input_placeholder">
+                                                <button type="submit" class="rh-composer__send" id="btn-rabbit-hole-send">
+                                                    <span class="btn__text" data-i18n="chat.send_btn"></span>
+                                                    <span class="btn__loader" aria-hidden="true"></span>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </section>
+                                </div>
 
                             <!-- Fluid Session Action Dock -->
                             <div class="focus-dock-actions">
@@ -1159,7 +1112,7 @@
         </div>
         <!-- Application Scripts -->
     <script src="/js/router.js?v=3"></script>
-    <script src="/app.js?v=17"></script>
+    <script src="/app.js?v=18"></script>
 </body>
 
 </html>

@@ -561,6 +561,47 @@ def build_thought_to_concept_prompts(
     return system_prompt, user_msg
 
 
+def build_intro_stream_messages(
+    concept: Dict[str, Any],
+    related_concepts: Optional[List[Dict[str, Any]]] = None,
+    profile: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, str]]:
+    """Build messages for live streaming a short, punchy opening hook for an active concept."""
+    lang = profile.get("language", "pl") if profile else "pl"
+    level = profile.get("grounding_level", "builder") if profile else "builder"
+    form_of_address = profile.get("form_of_address", "neutral") if profile else "neutral"
+    prompts = load_prompts(lang)
+
+    sys_tpl = _get(prompts, "intro_stream", "system", default="")
+    lang_inst = _get(prompts, "language_instruction", default="")
+    sys_prompt = sys_tpl.replace("{language_instruction}", lang_inst)
+
+    ctx_parts = [_get_grounding_instruction(level, lang)]
+    addr = _get_form_of_address_instruction(form_of_address, lang)
+    if addr:
+        ctx_parts.append(addr)
+    if related_concepts:
+        rel_str = ", ".join(r["title"] for r in related_concepts[:3])
+        ctx_parts.append(
+            f"Znane pojęcia z grafu (możesz subtelnie nawiązać): {rel_str}"
+            if lang == "pl" else
+            f"Known concepts in graph (optional subtle nod): {rel_str}"
+        )
+
+    user_tpl = _get(prompts, "intro_stream", "user", default="")
+    user_msg = (
+        user_tpl
+        .replace("{topic}", concept.get("title", ""))
+        .replace("{domain}", concept.get("domain", "General"))
+        .replace("{summary}", concept.get("summary", ""))
+        .replace("{context}", "\n".join(ctx_parts))
+    )
+    return [
+        {"role": "system", "content": sys_prompt},
+        {"role": "user", "content": user_msg},
+    ]
+
+
 def build_rabbit_hole_chat_messages(
     concept: Dict[str, Any],
     history_messages: List[Dict[str, Any]],

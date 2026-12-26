@@ -31,7 +31,7 @@ from .prompts import (
     build_dynamic_prompt_synthesis_prompts, build_active_session_synthesis_prompts,
     build_multiconcept_parse_prompts, build_external_learning_prompt,
     build_cold_start_generation_prompts, build_direct_topic_prompts,
-    build_thought_to_concept_prompts, build_rabbit_hole_chat_messages,
+    build_thought_to_concept_prompts, build_intro_stream_messages, build_rabbit_hole_chat_messages,
     build_session_essence_prompts, build_incursion_prompts, build_paradox_prompts,
     load_prompts
 )
@@ -673,6 +673,101 @@ def _extract_chips_from_reply(full_text: str) -> Tuple[str, List[str]]:
         found = re.findall(r'"([^"]{3,80})"', raw_json)
         chips = found[:4]
     return clean_body, chips
+
+
+async def stream_concept_intro(concept_id: int) -> AsyncIterator[str]:
+    """
+    Stream a crisp, short 2-3 paragraph opening hook directly to the Focus screen over SSE,
+    extracting 3 dynamic 1-tap follow-up chips and saving both to SQLite.
+    """
+    concept = get_concept(concept_id)
+    if not concept:
+        yield f"event: error\ndata: {json.dumps({'error': 'Concept not found'})}\n\n"
+        return
+
+    profile = get_profile()
+    lang = profile.get("language", "pl")
+    related = find_related_concepts_for_concept(concept, top_k=3)
+    llm_messages = build_intro_stream_messages(concept, related_concepts=related, profile=profile)
+
+    full_buffer = ""
+    emitted_len = 0
+    marker_seen = False
+    hold_tail = len(_CHIPS_START) + 2
+
+    try:
+        async for delta in stream_ai_chat(llm_messages):
+            full_buffer += delta
+            if marker_seen:
+                continue
+            m_idx = full_buffer.find(_CHIPS_START)
+            if m_idx != -1:
+                marker_seen = True
+                to_send = full_buffer[emitted_len:m_idx]
+                if to_send:
+                    emitted_len = m_idx
+                    yield f"event: delta\ndata: {json.dumps({'delta': to_send}, ensure_ascii=False)}\n\n"
+            else:
+                safe_end = max(emitted_len, len(full_buffer) - hold_tail)
+                if safe_end > emitted_len:
+                    to_send = full_buffer[emitted_len:safe_end]
+                    emitted_len = safe_end
+                    yield f"event: delta\ndata: {json.dumps({'delta': to_send}, ensure_ascii=False)}\n\n"
+
+        clean_body, chips = _extract_chips_from_reply(full_buffer)
+        clean_body = clean_body.replace("—", "-").replace("–", "-")
+        if not marker_seen and len(clean_body) > emitted_len:
+            rem = clean_body[emitted_len:]
+            if rem:
+                yield f"event: delta\ndata: {json.dumps({'delta': rem}, ensure_ascii=False)}\n\n"
+
+        if not chips:
+            chips = (
+                [
+                    "Pokaż prostszy przykład",
+                    "Co by było, gdyby to złamać?",
+                    "Gdzie to widać na co dzień?",
+                ]
+                if lang == "pl" else
+                [
+                    "Give a simpler example",
+                    "What if this rule broke?",
+                    "Where is this in daily life?",
+                ]
+            )
+
+        update_concept_intuitive_model(concept_id, clean_body)
+        update_concept_chips(concept_id, chips)
+        updated = get_concept(concept_id)
+        yield f"event: done\ndata: {json.dumps({'concept': updated, 'chips': chips, 'related_concepts': related}, ensure_ascii=False)}\n\n"
+    except Exception as e:
+        logger.warning(f"Intro stream error on concept {concept_id}: {e}")
+        yield f"event: error\ndata: {json.dumps({'error': str(e)}, ensure_ascii=False)}\n\n"
+
+
+def activate_starter_fast(
+    title: str,
+    domain: Optional[str] = None,
+    summary: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Instantly create and activate a starter concept so the UI can stream its intro live."""
+    reject_all_suggested_concepts(new_status="skipped")
+    profile = get_profile()
+    topic_domain = (domain or "General").strip()
+    topic_summary = (summary or "").strip()
+    emb_text = f"{title} {topic_domain} {topic_summary}"
+    concept = create_concept(
+        title=title.strip(),
+        domain=topic_domain,
+        summary=topic_summary,
+        intuitive_model="",
+        difficulty=profile.get("grounding_level", "builder"),
+        status="active",
+        embedding=fallback_semantic_vector(emb_text),
+        source_mode="starter_select",
+    )
+    schedule_concept_embedding(concept["id"], emb_text)
+    return concept
 
 
 async def stream_rabbit_hole_turn(
