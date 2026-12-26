@@ -217,7 +217,9 @@ async def _run_vector_reasoning_pipeline(
             winner, emb_vec, _metrics = picked
             title = sanitize_dashes(winner["topic"])
             domain = sanitize_dashes(winner["domain"] or "General")
-            summary = sanitize_dashes(winner["short_reason"] or winner["intuitive_model"])
+            # Store the crisp 1-2 sentence topic hook in summary so Focus header shows a meaningful lead
+            # instead of internal recommendation meta-text ("idealny na oddech od...").
+            summary = sanitize_dashes(winner["intuitive_model"] or winner["short_reason"])
             intuitive_model = sanitize_dashes(winner["intuitive_model"] or winner["short_reason"])
 
         concept = create_concept(
@@ -425,9 +427,9 @@ async def select_starter_topic(
             profile=profile
         )
         parsed = await generate_ai_json(sys_prompt, user_prompt)
-        if parsed.get("short_reason"):
-            topic_summary = parsed["short_reason"]
         intuitive_model = parsed.get("intuitive_model") or ""
+        if not topic_summary:
+            topic_summary = intuitive_model or parsed.get("short_reason") or ""
     except Exception as e:
         logger.warning(f"Intuitive model generation notice for '{title}': {e}")
         intuitive_model = topic_summary
@@ -475,9 +477,11 @@ async def create_concept_from_user_thought(
             title = parsed["topic"].strip()
         if parsed.get("domain"):
             domain = parsed["domain"].strip()
-        if parsed.get("short_reason"):
+        intuitive_model = (parsed.get("intuitive_model") or "").strip()
+        if intuitive_model:
+            summary = intuitive_model
+        elif parsed.get("short_reason"):
             summary = parsed["short_reason"].strip()
-        intuitive_model = parsed.get("intuitive_model") or ""
     except Exception as e:
         logger.warning(f"AI parsing notice for thought '{thought}': {e}")
         if len(title) > 60:
@@ -561,10 +565,10 @@ async def generate_concept_suggestion(
         raise AIError("AI did not return a valid topic title.")
 
     domain = result.get("domain", "general")
-    summary = result.get("short_reason") or result.get("summary", "")
     intuitive_model = result.get("intuitive_model") or result.get("connection", "")
+    summary = intuitive_model or result.get("summary", "") or result.get("short_reason", "")
     difficulty = result.get("difficulty", "intermediate")
-    logical_reason = result.get("logical_reason") or result.get("connection") or summary
+    logical_reason = result.get("short_reason") or result.get("logical_reason") or result.get("connection") or summary
 
     # 5. Save concept with instant fallback vector, compute real embedding in background
     emb_text = f"{title} {domain} {summary}"
@@ -816,7 +820,9 @@ async def create_concept_from_thought_fast(thought: str, language: Optional[str]
             title = sanitize_dashes(parsed["topic"].strip())
         if parsed.get("domain"):
             domain = sanitize_dashes(parsed["domain"].strip())
-        if parsed.get("short_reason"):
+        if parsed.get("intuitive_model"):
+            summary = sanitize_dashes(parsed["intuitive_model"].strip())
+        elif parsed.get("short_reason"):
             summary = sanitize_dashes(parsed["short_reason"].strip())
     except Exception as e:
         logger.debug(f"Fast thought title synthesis notice: {e}")

@@ -51,8 +51,10 @@ def _get_grounding_instruction(level: str, language: str = "en") -> str:
     if language == "pl":
         if level == "ground_zero":
             return (
-                "POZIOM NAUKI (Podstawowy / Intuicyjny): Tłumacz prosto, naturalnie i przystępnie, bez zakładania specjalistycznej wiedzy. "
-                "Używaj codziennych porównań i tłumacz trudniejsze pojęcia od razu w biegu, ale zachowaj pełną inteligencję i szacunek do czytelnika."
+                "POZIOM NAUKI (Podstawowy / Intuicyjny): Tłumacz po ludzku, żywo i na konkretnych fizycznych lub codziennych obrazkach - "
+                "tak żeby czytelnik realnie poczuł moment 'ooo, teraz kumam!'. "
+                "Na tym poziomie NIE wrzucaj abstrakcyjnych wzorów, funkcji typu f(x) ani układów współrzędnych (chyba że użytkownik sam poprosi o matematykę). "
+                "Zamiast machać ręką ogólnikami typu 'z powodów matematycznych nie da się', przeprowadź krok po kroku przez jeden namacalny przykład."
             )
         elif level == "deep":
             return (
@@ -61,14 +63,15 @@ def _get_grounding_instruction(level: str, language: str = "en") -> str:
             )
         else:
             return (
-                "POZIOM NAUKI (Średni / Builder): Naturalny balans między jasną intuicją a realnym mechanizmem pod maską. "
-                "Konkretnie, merytorycznie i po ludzku - jak świetna rozmowa z kimś, kto naprawdę rozumie temat."
+                "POZIOM NAUKI (Średni / Builder): Naturalny balans między mocną, konkretną intuicją a realnym mechanizmem pod maską. "
+                "Konkretnie, merytorycznie i po ludzku - jak świetna rozmowa z bystrym znajomym, który naprawdę rozumie temat."
             )
     else:
         if level == "ground_zero":
             return (
-                "LEARNING LEVEL (Beginner / Intuitive): Explain clearly and naturally with zero assumed prerequisites. "
-                "Use relatable examples and translate technical terms on the fly, while keeping the ideas genuinely smart."
+                "LEARNING LEVEL (Beginner / Intuitive): Explain vividly with one concrete physical or everyday mental picture "
+                "so the reader genuinely feels the 'aha!' click. Do NOT drop abstract equations, f(x) notation, or coordinate plots unless the user asks for math. "
+                "Never hand-wave with vague phrases like 'for mathematical reasons it is impossible' - walk clearly through the real reason."
             )
         elif level == "deep":
             return (
@@ -86,11 +89,13 @@ def _get_form_of_address_instruction(form: Optional[str], language: str = "en") 
     form = (form or "neutral").strip()
     if language == "pl":
         if form == "male":
-            return "FORMA ZWROTU DO UŻYTKOWNIKA: Używaj formy męskiej czasu przeszłego (np. 'Uczyłeś się...', 'Badałeś...', 'Zgłębiałeś...')."
+            return "FORMA ZWROTU DO UŻYTKOWNIKA: Zwracaj się per 'ty' w formie męskiej."
         elif form == "female":
-            return "FORMA ZWROTU DO UŻYTKOWNIKA: Używaj formy żeńskiej czasu przeszłego (np. 'Uczyłaś się...', 'Badałaś...', 'Zgłębiałaś...')."
+            return "FORMA ZWROTU DO UŻYTKOWNIKA: Zwracaj się per 'ty' w formie żeńskiej."
+        elif form == "ty":
+            return "FORMA ZWROTU DO UŻYTKOWNIKA: Zwracaj się bezpośrednio i swobodnie per 'ty'."
         elif form == "neutral":
-            return "FORMA ZWROTU DO UŻYTKOWNIKA: Używaj form neutralnych / bezosobowych (np. 'Nawiązując do wcześniejszego zgłębiania...', 'W odniesieniu do Twojej wiedzy o...')."
+            return "FORMA ZWROTU DO UŻYTKOWNIKA: Używaj naturalnych, neutralnych form bez nacechowania płciowego."
         else:
             return f"FORMA ZWROTU DO UŻYTKOWNIKA: Preferowane zwroty: {form}"
     return ""

@@ -20,6 +20,8 @@ logger = logging.getLogger("curiosity.ai")
 PROVIDER = os.getenv("AI_PROVIDER", "gemini")
 MODEL = os.getenv("AI_MODEL", "gemini-3.7-flash")
 FALLBACK_MODEL = os.getenv("AI_FALLBACK_MODEL", "gemini-3.5-flash-lite")
+CHAT_MODEL = os.getenv("AI_CHAT_MODEL", "").strip() or MODEL
+CHAT_FALLBACK_MODEL = os.getenv("AI_CHAT_FALLBACK_MODEL", "").strip() or MODEL
 API_KEY = os.getenv("AI_API_KEY", "")
 BASE_URL = os.getenv("AI_BASE_URL", "").strip()
 JSON_MODE = os.getenv("AI_JSON_MODE", "true").lower() in ("1", "true", "yes")
@@ -407,6 +409,8 @@ def get_ai_status() -> dict:
         "provider": PROVIDER,
         "model": MODEL,
         "fallback_model": FALLBACK_MODEL,
+        "chat_model": CHAT_MODEL,
+        "chat_fallback_model": CHAT_FALLBACK_MODEL,
         "base_url": BASE_URL or None,
         "embedding_provider": EMBEDDING_PROVIDER,
         "embedding_model": EMBEDDING_MODEL,
@@ -428,13 +432,13 @@ async def stream_ai_chat(
         raise AIError("AI API key is not configured. Please set AI_API_KEY in your .env file.")
 
     provider = PROVIDER.lower().strip()
-    primary_model = model_override or MODEL
-    fallback_model = FALLBACK_MODEL
+    primary_model = model_override or CHAT_MODEL
 
     if provider == "openai":
-        models_to_try = [primary_model]
-        if fallback_model and fallback_model != primary_model:
-            models_to_try.append(fallback_model)
+        models_to_try: List[str] = []
+        for candidate in (primary_model, CHAT_FALLBACK_MODEL, MODEL, FALLBACK_MODEL):
+            if candidate and candidate not in models_to_try:
+                models_to_try.append(candidate)
 
         last_err: Optional[Exception] = None
         for idx, m in enumerate(models_to_try):
@@ -474,7 +478,7 @@ async def _stream_openai_chat(messages: List[Dict[str, str]], model_name: str) -
     payload: Dict[str, Any] = {
         "model": model_name,
         "messages": messages,
-        "temperature": 0.7,
+        "temperature": 0.75,
         "max_tokens": 3072,
         "stream": True,
     }

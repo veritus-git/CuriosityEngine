@@ -428,8 +428,11 @@
             return putBlock(`<pre class="article-code-block"><code>${safeCode}</code></pre>`);
         });
 
-        // 2. Extract display math blocks $$...$$
+        // 2. Extract display math blocks $$...$$ and \[...\]
         raw = raw.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => {
+            return putBlock(renderMathFormula(tex, true));
+        });
+        raw = raw.replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => {
             return putBlock(renderMathFormula(tex, true));
         });
 
@@ -558,10 +561,15 @@
         // 1. Protect inline code `...`
         s = s.replace(/`([^`]+)`/g, (_, code) => putInline(`<code>${code}</code>`));
 
-        // 2. Protect inline LaTeX math $...$ (avoid currency like $100)
+        // 2. Protect inline LaTeX math \(...\) and $...$ (renders single numbers like $0$, $1$, while guarding currency spans like "$10 albo $20")
+        s = s.replace(/\\\(([^\n]+?)\\\)/g, (_, tex) => {
+            const unescaped = tex.trim().replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+            return putInline(renderMathFormula(unescaped, false));
+        });
         s = s.replace(/\$([^\s$][^$\n]*?[^\s$]|[^\s$])\$/g, (full, tex) => {
-            if (/^\d+([.,]\d+)?$/.test(tex.trim())) return full;
-            const unescaped = tex.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+            const trimmed = tex.trim();
+            if (/^\d+([.,]\d+)?\s+[a-ząćęłńóśźż]{2,}/i.test(trimmed)) return full;
+            const unescaped = trimmed.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
             return putInline(renderMathFormula(unescaped, false));
         });
 
