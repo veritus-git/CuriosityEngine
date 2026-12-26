@@ -459,17 +459,26 @@
         const sel = $('#topbar-lang-select');
         const settingsSel = $('#select-settings-language');
 
-        [sel, settingsSel].forEach(selectEl => {
-            if (!selectEl) return;
-            selectEl.innerHTML = '';
+        if (sel) {
+            sel.innerHTML = '';
+            languages.forEach(l => {
+                const opt = document.createElement('option');
+                opt.value = l.code;
+                opt.textContent = l.code.toUpperCase();
+                sel.appendChild(opt);
+            });
+            sel.value = langCode;
+        }
+        if (settingsSel) {
+            settingsSel.innerHTML = '';
             languages.forEach(l => {
                 const opt = document.createElement('option');
                 opt.value = l.code;
                 opt.textContent = `${l.name} (${l.code.toUpperCase()})`;
-                selectEl.appendChild(opt);
+                settingsSel.appendChild(opt);
             });
-            selectEl.value = langCode;
-        });
+            settingsSel.value = langCode;
+        }
 
         if (sel) {
             sel.addEventListener('change', async (e) => {
@@ -2846,14 +2855,15 @@
 
         $('#complete-session-form')?.addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (!state.concept) return;
+            const conceptId = state.concept.id;
             const coexplored = $('#input-coexplored').value.trim();
             const notes = $('#input-notes').value.trim();
             const btn = $('#btn-confirm-complete');
 
             btn.classList.add('loading');
-            setGlobalLoading(true, 'complete_modal.save_btn');
             try {
-                await api('POST', `/api/topics/${state.concept.id}/complete`, {
+                const res = await api('POST', `/api/topics/${conceptId}/complete`, {
                     co_explored_text: coexplored,
                     notes: notes
                 });
@@ -2862,14 +2872,30 @@
                 $('#input-notes').value = '';
                 state.concept = null;
                 state.prompt = null;
+                state.messages = [];
+                state.chips = [];
                 state.coldStartActive = false;
-                await loadBatchSuggestions(true);
-                showToast(t('complete_modal.title'));
+                showToast(t('complete_modal.saved_toast') || t('complete_modal.title'));
+
+                const freshProposals = res.proposals || {};
+                if (Object.keys(freshProposals).length > 0) {
+                    state.batchProposals = freshProposals;
+                    state.concept = freshProposals[state.activeVector] || Object.values(freshProposals)[0];
+                    renderDashboard('discovery');
+                    showView('DASHBOARD');
+                } else {
+                    showView('DASHBOARD');
+                    const stageDiscovery = $('#dashboard-stage-discovery');
+                    const stageFocus = $('#dashboard-stage-focus');
+                    if (stageDiscovery) stageDiscovery.hidden = false;
+                    if (stageFocus) stageFocus.hidden = true;
+                    document.body.removeAttribute('data-focus-active');
+                    await loadBatchSuggestions(true);
+                }
             } catch (err) {
                 showToast(err.message);
             } finally {
                 btn.classList.remove('loading');
-                setGlobalLoading(false);
             }
         });
 

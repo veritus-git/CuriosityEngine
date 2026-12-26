@@ -197,6 +197,7 @@
         "notes_label": "Krótka notatka dla siebie (opcjonalnie):",
         "notes_placeholder": "Główny wniosek...",
         "save_btn": "Zapisz do Grafu Wiedzy",
+        "saved_toast": "Zapisano w grafie wiedzy",
         "cancel_btn": "Anuluj"
     },
     "spark_box": {

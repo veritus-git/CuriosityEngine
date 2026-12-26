@@ -296,6 +296,33 @@ textarea,
 
 
 
+.ios-status-cap {
+    display: none;
+}
+
+/* iOS Standalone PWA Viewport Fix: prevent WebKit 100dvh bottom chin gap & status-bar scroll blur */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+    html,
+    body,
+    #app {
+        height: 100vh !important;
+        max-height: 100vh !important;
+        min-height: 100vh !important;
+    }
+
+    .ios-status-cap {
+        display: block;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: max(env(safe-area-inset-top), 12px);
+        background: var(--bg-deep);
+        z-index: 9999;
+        pointer-events: none;
+    }
+}
+
 /* App Container */
 #app {
     position: relative;

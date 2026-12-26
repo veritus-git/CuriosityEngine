@@ -197,6 +197,7 @@
         "notes_label": "Short personal note (optional):",
         "notes_placeholder": "Key takeaway...",
         "save_btn": "Save to Knowledge Graph",
+        "saved_toast": "Saved to knowledge graph",
         "cancel_btn": "Cancel"
     },
     "spark_box": {

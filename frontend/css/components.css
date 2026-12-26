@@ -378,16 +378,26 @@ html {
     }
 }
 
+@keyframes rotateLogoCentered {
+    from {
+        transform: translate(-50%, -50%) rotate(0deg);
+    }
+
+    to {
+        transform: translate(-50%, -50%) rotate(360deg);
+    }
+}
+
 .loading-logo-spin {
-    width: 52px !important;
-    height: 52px !important;
-    max-width: 52px !important;
-    max-height: 52px !important;
+    width: 48px !important;
+    height: 48px !important;
+    max-width: 48px !important;
+    max-height: 48px !important;
     object-fit: contain;
     display: block;
     margin: 0 auto;
     animation: rotateLogoContinuous 1.3s linear infinite;
-    filter: drop-shadow(0 0 16px rgba(99, 102, 241, 0.8));
+    filter: drop-shadow(0 0 16px rgba(99, 102, 241, 0.75));
 }
 
 .loading-overlay[hidden] {
@@ -397,12 +407,14 @@ html {
 .loading-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(7, 7, 12, 0.82);
-    backdrop-filter: blur(10px);
+    background: rgba(7, 7, 12, 0.96);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
     z-index: 999;
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: 1.5rem;
     animation: fadeIn var(--duration-fast) var(--ease-out);
 }
 
@@ -410,19 +422,21 @@ html {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 1.1rem;
+    gap: 1.15rem;
     text-align: center;
+    max-width: 320px;
 }
 
 .loading-text {
-    font-family: var(--font-mono);
-    font-size: var(--fs-sm);
-    font-weight: 400;
+    font-family: var(--font-sans);
+    font-size: 0.94rem;
+    font-weight: 500;
+    line-height: 1.5;
     color: var(--text-secondary);
     letter-spacing: -0.01em;
 }
 
-/* Targeted Element Loading with Heavy Gaussian Blur & Centered Spinning Logo */
+/* Targeted Element Loading with Clean Fade & Dead-Center Spinning Logo */
 .discovery-split-hero,
 .focus-session-card {
     position: relative;
@@ -430,10 +444,10 @@ html {
 
 .discovery-split-hero.is-loading>*,
 .focus-session-card.is-loading>* {
-    filter: blur(10px) brightness(0.4);
+    opacity: 0 !important;
     pointer-events: none;
     user-select: none;
-    transition: filter 0.25s ease;
+    transition: opacity 0.18s ease;
 }
 
 .discovery-split-hero::after,
@@ -443,18 +457,18 @@ html {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: 48px;
-    height: 48px;
+    width: 46px;
+    height: 46px;
     background-image: url('/assets/logo.png');
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;
-    animation: rotateLogoContinuous 1.3s linear infinite;
-    filter: drop-shadow(0 0 16px rgba(99, 102, 241, 0.85));
+    animation: rotateLogoCentered 1.3s linear infinite;
+    filter: drop-shadow(0 0 16px rgba(99, 102, 241, 0.8));
     z-index: 20;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.25s ease;
+    transition: opacity 0.2s ease;
 }
 
 .discovery-split-hero.is-loading::after,

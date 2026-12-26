@@ -114,12 +114,14 @@
         font-size: 16px !important;
     }
 
-    /* Full-width scrollable main area with bottom tab bar clearance */
+    /* Full-width scrollable main area — sits cleanly between topbar and flex bottom tab bar */
     .main {
         width: 100% !important;
         max-width: 100% !important;
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
         margin: 0 !important;
-        padding: 0.75rem 1rem calc(92px + env(safe-area-inset-bottom)) 1rem !important;
+        padding: 0.75rem 1rem 1rem 1rem !important;
         overscroll-behavior-y: none;
         -webkit-overflow-scrolling: touch;
     }
@@ -134,30 +136,42 @@
         background-color: var(--bg-deep);
     }
 
-    /* Compact Native iOS Translucent Topbar (60fps safe without animated orbs) */
+    /* Compact Native iOS Translucent Topbar with breathing room below Dynamic Island / iOS blur */
     .topbar {
-        padding: calc(0.6rem + env(safe-area-inset-top)) 1rem 0.6rem 1rem !important;
-        min-height: 54px;
+        flex-shrink: 0;
+        padding: calc(0.95rem + env(safe-area-inset-top)) 1rem 0.7rem 1rem !important;
+        min-height: 56px;
         gap: 0.5rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
         backdrop-filter: saturate(180%) blur(20px) !important;
         -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
-        background: rgba(10, 10, 18, 0.78) !important;
+        background: rgba(8, 8, 15, 0.86) !important;
     }
 
     .topbar__left {
         gap: 0.5rem;
+        flex: 1 1 auto;
         min-width: 0;
+        overflow: hidden;
     }
 
     .brand {
-        font-size: 1.02rem;
+        font-size: 0.98rem;
         gap: 0.45rem;
         white-space: nowrap;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .brand__name {
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .brand__logo-img {
         width: 24px;
         height: 24px;
+        flex-shrink: 0;
     }
 
     .topbar__date {
@@ -178,19 +192,28 @@
         gap: 0.35rem;
     }
 
-    .topbar__btn--auth-login,
+    /* On mobile Landing, keep topbar clean (Hero CTA already handles registration) */
     .topbar__btn--auth-register {
-        padding: 0.45rem 0.75rem;
-        font-size: 0.78rem;
-        min-height: 36px;
+        display: none !important;
+    }
+
+    .topbar__btn--auth-login {
+        padding: 0.42rem 0.78rem;
+        font-size: 0.8rem;
+        min-height: 34px;
         white-space: nowrap;
+        border-radius: 999px;
     }
 
     .lang-select {
-        padding: 0.35rem 0.45rem;
-        min-height: 36px;
+        padding: 0.32rem 0.55rem;
+        min-height: 34px;
         font-size: 0.78rem !important;
         margin-left: 0;
+        border-radius: 999px;
+        width: auto;
+        max-width: 68px;
+        text-align: center;
     }
 
     .user-avatar-btn {
@@ -212,20 +235,19 @@
         font-size: 0.92rem;
     }
 
-    /* --- Native Bottom Tab Bar (iOS frosted glass, hidden during Focus session) --- */
+    /* --- Native Bottom Tab Bar (Flex Footer inside #app — ZERO iOS bottom chin gap or overlap!) --- */
     .mobile-bottom-nav {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
+        position: relative;
+        flex-shrink: 0;
+        width: 100%;
         z-index: 60;
-        background: rgba(10, 10, 18, 0.78);
+        background: rgba(10, 10, 18, 0.94);
         backdrop-filter: saturate(180%) blur(20px);
         -webkit-backdrop-filter: saturate(180%) blur(20px);
-        border-top: 1px solid rgba(255, 255, 255, 0.08);
-        padding: 0.3rem 0.5rem max(0.35rem, env(safe-area-inset-bottom)) 0.5rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+        padding: 0.38rem 0.5rem max(0.45rem, env(safe-area-inset-bottom)) 0.5rem;
     }
 
     .mobile-bottom-nav[hidden] {
@@ -311,12 +333,16 @@
         display: none !important;
     }
 
-    /* Toast above bottom tab bar */
+    /* Toast above bottom tab bar / Focus composer */
     .toast {
-        bottom: calc(82px + env(safe-area-inset-bottom)) !important;
+        bottom: calc(76px + env(safe-area-inset-bottom)) !important;
         max-width: calc(100vw - 2rem);
         text-align: center;
         padding: 0.6rem 1.1rem;
+    }
+
+    body[data-focus-active] .toast {
+        bottom: calc(84px + env(safe-area-inset-bottom)) !important;
     }
 
     /* --- 1. Landing View --- */
@@ -644,24 +670,28 @@
 
     .view--dashboard {
         justify-content: stretch !important;
-        min-height: 100%;
+        flex: 1 1 auto;
+        min-height: 0;
+        height: 100%;
     }
 
     .dashboard-container {
         margin: 0 !important;
-        padding: 0.2rem 0 0.5rem 0 !important;
+        padding: 0.15rem 0 0.25rem 0 !important;
         justify-content: stretch !important;
-        flex: 1;
-        min-height: calc(100dvh - 135px - env(safe-area-inset-bottom));
+        flex: 1 1 auto;
+        min-height: 0;
+        height: 100%;
     }
 
     .dashboard-stage--discovery {
         display: flex !important;
         flex-direction: column !important;
         justify-content: space-between !important;
-        flex: 1;
+        flex: 1 1 auto;
+        min-height: 0;
         width: 100%;
-        gap: 0.75rem;
+        gap: 0.65rem;
     }
 
     /* Put vector switcher cleanly at TOP + special row at BOTTOM using CSS flex + display:contents */
@@ -868,7 +898,7 @@
     body[data-focus-active] .main {
         mask-image: none !important;
         -webkit-mask-image: none !important;
-        padding: 0.5rem 1.35rem calc(92px + env(safe-area-inset-bottom)) 1.35rem !important;
+        padding: 0.5rem 1.25rem 0 1.25rem !important;
     }
 
     .focus-sticky-hero {
@@ -877,13 +907,13 @@
 
     .focus-cover-hero {
         display: flex !important;
-        min-height: 60dvh !important;
+        min-height: 58dvh !important;
     }
 
     .focus-article-wrap {
         margin-top: 0 !important;
         padding-top: 0 !important;
-        padding-bottom: 1.5rem !important;
+        padding-bottom: 0 !important;
         transform: none !important;
     }
 
@@ -907,6 +937,14 @@
         gap: 1rem;
     }
 
+    .rh-controls-wrap {
+        gap: 0.85rem;
+    }
+
+    .rh-chips-row {
+        padding-bottom: 0.35rem;
+    }
+
     .rh-chip {
         width: auto;
         max-width: 100%;
@@ -919,19 +957,32 @@
         display: none !important;
     }
 
-    /* Pin composer flush at bottom edge of phone screen (iOS native chat feel!) */
-    body[data-focus-active] .rh-composer {
-        position: fixed !important;
-        left: 0;
-        right: 0;
+    /* Sticky Native Floating Glass Pill Composer — NEVER covers chips when scrolled to bottom! */
+    body[data-focus-active] .rh-composer-dock {
+        position: sticky;
         bottom: 0;
-        z-index: 65;
-        border-radius: 0 !important;
-        border: none !important;
-        border-top: 1px solid rgba(255, 255, 255, 0.09) !important;
-        background: rgba(10, 10, 18, 0.98) !important;
-        padding: 0.55rem 0.9rem max(0.55rem, env(safe-area-inset-bottom)) 1.15rem !important;
-        box-shadow: none !important;
+        z-index: 45;
+        margin: 0.4rem -1.25rem 0 -1.25rem;
+        padding: 1.1rem 0.9rem max(0.65rem, env(safe-area-inset-bottom)) 0.9rem;
+        background: linear-gradient(
+            to bottom,
+            rgba(7, 7, 12, 0) 0%,
+            rgba(7, 7, 12, 0.9) 34%,
+            var(--bg-deep) 100%
+        );
+        pointer-events: none;
+    }
+
+    body[data-focus-active] .rh-composer {
+        position: relative !important;
+        pointer-events: auto;
+        border-radius: 999px !important;
+        border: 1px solid rgba(255, 255, 255, 0.13) !important;
+        background: rgba(20, 20, 34, 0.92) !important;
+        backdrop-filter: saturate(180%) blur(20px);
+        -webkit-backdrop-filter: saturate(180%) blur(20px);
+        padding: 0.3rem 0.34rem 0.3rem 1.05rem !important;
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45) !important;
     }
 
     .rh-composer__send {
@@ -1008,14 +1059,20 @@
 
     /* --- 7. Constellation, History, Settings --- */
     .view--constellation {
-        height: calc(100dvh - 150px - env(safe-area-inset-bottom)) !important;
-        min-height: 420px;
+        flex: 1 1 auto !important;
+        height: 100% !important;
+        min-height: 360px;
     }
 
     .constellation-header {
         flex-direction: column;
         align-items: flex-start !important;
-        gap: 0.65rem;
+        gap: 0.45rem;
+    }
+
+    #btn-constellation-back,
+    #btn-history-back {
+        display: none !important;
     }
 
     .constellation-header .page-subtitle {

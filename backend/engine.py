@@ -469,87 +469,106 @@ async def complete_session_with_coexplored(
     notes: Optional[str] = None
 ) -> Dict[str, Any]:
     """
-    Complete active session. Automatically distills an 'Aha!' essence and side concepts
-    from the built-in Rabbit-Hole conversation (plus any optional manual reflection).
+    Complete active session instantly (~5ms DB write).
+    Distills the 'Aha!' essence, parses optional co-explored concepts, computes bge-m3 embeddings,
+    and pre-generates the next daily batch asynchronously in the background so saving feels instantaneous.
     """
     concept = get_concept(concept_id)
     if not concept:
         raise ValueError(f"Concept {concept_id} not found")
 
+    username = current_user.get()
     profile = get_profile()
-    extra_concepts: List[Dict[str, Any]] = []
-    essence_text = ""
-
     messages = get_session_messages(concept_id, limit=40)
     transcript = "\n".join(
         f"{m['role'].upper()}: {m['content'][:500]}"
         for m in messages
     ).strip()
 
-    # 1. Auto-distill Essence + side concepts from conversation & intro
-    try:
-        sys_p, user_p = build_session_essence_prompts(
-            concept=concept,
-            transcript=transcript or (concept.get("intuitive_model") or concept.get("summary") or ""),
-            notes=notes or co_explored_text,
-            profile=profile,
-        )
-        parsed = await generate_ai_json(sys_p, user_p)
-        essence_text = (parsed.get("essence") or "").strip()
-        for it in parsed.get("concepts") or []:
-            if it.get("title") and it["title"].strip().lower() != concept["title"].strip().lower():
-                extra_concepts.append({
-                    "title": it["title"].strip(),
-                    "domain": it.get("domain", concept.get("domain", "general")),
-                    "summary": it.get("summary", ""),
-                    "reason": it.get("reason", "Discovered in Rabbit-Hole thread"),
-                })
-    except Exception as e:
-        logger.warning(f"Session essence synthesis notice: {e}")
-
-    # 2. Also parse explicit manual co-explored text if provided
-    if co_explored_text and co_explored_text.strip():
-        try:
-            sys_prompt, user_prompt = build_multiconcept_parse_prompts(
-                raw_text=co_explored_text.strip(),
-                main_topic=concept["title"],
-                language=profile.get("language", "pl"),
-            )
-            parsed = await generate_ai_json(sys_prompt, user_prompt)
-            seen = {c["title"].lower() for c in extra_concepts}
-            for it in parsed.get("concepts", []):
-                t = (it.get("title") or "").strip()
-                if t and t.lower() != concept["title"].lower() and t.lower() not in seen:
-                    seen.add(t.lower())
-                    extra_concepts.append({
-                        "title": t,
-                        "domain": it.get("domain", concept.get("domain", "general")),
-                        "summary": it.get("summary", ""),
-                        "reason": it.get("reason", "Co-explored in session"),
-                    })
-        except Exception as e:
-            logger.warning(f"Co-explored concept parsing notice: {e}")
-
-    if essence_text:
-        update_concept_essence(concept_id, essence_text)
-
+    # 1. Mark main concept mastered immediately (instant response!)
     result = complete_multiconcept_session(
         active_concept_id=concept_id,
-        extra_concepts=extra_concepts[:4],
+        extra_concepts=[],
         notes=notes,
     )
-    result["essence"] = essence_text
+    result["essence"] = concept.get("essence") or ""
 
-    # Schedule background bge-m3 embeddings for newly created co-explored concepts
-    for cid in result.get("co_explored_ids", []):
-        c = get_concept(cid)
-        if c and not c.get("embedding"):
-            emb_text = f"{c['title']} {c.get('domain', '')} {c.get('summary', '')}"
-            schedule_concept_embedding(cid, emb_text)
+    # Ensure main concept has a real bge-m3 embedding in background if missing
+    if not concept.get("embedding"):
+        emb_text = f"{concept['title']} {concept.get('domain', '')} {concept.get('summary', '')}"
+        schedule_concept_embedding(concept_id, emb_text)
 
-    # Pre-generate next batch in background so user's next open is instant
-    schedule_background_batch_pregen()
+    # 2. Run AI Essence distillation, co-explored parsing, embeddings & next-batch pregen in background
+    async def _post_complete_enrichment():
+        token = current_user.set(username)
+        try:
+            extra_concepts: List[Dict[str, Any]] = []
+            essence_text = ""
 
+            try:
+                sys_p, user_p = build_session_essence_prompts(
+                    concept=concept,
+                    transcript=transcript or (concept.get("intuitive_model") or concept.get("summary") or ""),
+                    notes=notes or co_explored_text,
+                    profile=profile,
+                )
+                parsed = await generate_ai_json(sys_p, user_p)
+                essence_text = (parsed.get("essence") or "").strip()
+                for it in parsed.get("concepts") or []:
+                    if it.get("title") and it["title"].strip().lower() != concept["title"].strip().lower():
+                        extra_concepts.append({
+                            "title": it["title"].strip(),
+                            "domain": it.get("domain", concept.get("domain", "general")),
+                            "summary": it.get("summary", ""),
+                            "reason": it.get("reason", "Discovered in Rabbit-Hole thread"),
+                        })
+            except Exception as e:
+                logger.warning(f"Background session essence synthesis notice: {e}")
+
+            if co_explored_text and co_explored_text.strip():
+                try:
+                    sys_prompt, user_prompt = build_multiconcept_parse_prompts(
+                        raw_text=co_explored_text.strip(),
+                        main_topic=concept["title"],
+                        language=profile.get("language", "pl"),
+                    )
+                    parsed = await generate_ai_json(sys_prompt, user_prompt)
+                    seen = {c["title"].lower() for c in extra_concepts}
+                    for it in parsed.get("concepts", []):
+                        t = (it.get("title") or "").strip()
+                        if t and t.lower() != concept["title"].lower() and t.lower() not in seen:
+                            seen.add(t.lower())
+                            extra_concepts.append({
+                                "title": t,
+                                "domain": it.get("domain", concept.get("domain", "general")),
+                                "summary": it.get("summary", ""),
+                                "reason": it.get("reason", "Co-explored in session"),
+                            })
+                except Exception as e:
+                    logger.warning(f"Background co-explored concept parsing notice: {e}")
+
+            if essence_text:
+                update_concept_essence(concept_id, essence_text)
+
+            if extra_concepts:
+                extra_res = complete_multiconcept_session(
+                    active_concept_id=concept_id,
+                    extra_concepts=extra_concepts[:4],
+                    notes=notes,
+                )
+                for cid in extra_res.get("co_explored_ids", []):
+                    c = get_concept(cid)
+                    if c and not c.get("embedding"):
+                        emb_text = f"{c['title']} {c.get('domain', '')} {c.get('summary', '')}"
+                        schedule_concept_embedding(cid, emb_text)
+
+            schedule_background_batch_pregen()
+        except Exception as e:
+            logger.warning(f"Background post-complete enrichment notice for concept {concept_id}: {e}")
+        finally:
+            current_user.reset(token)
+
+    _track_bg_task(_post_complete_enrichment())
     return result
 
 
@@ -739,6 +758,7 @@ async def stream_concept_intro(concept_id: int) -> AsyncIterator[str]:
         update_concept_intuitive_model(concept_id, clean_body)
         update_concept_chips(concept_id, chips)
         updated = get_concept(concept_id)
+        schedule_background_batch_pregen()
         yield f"event: done\ndata: {json.dumps({'concept': updated, 'chips': chips, 'related_concepts': related}, ensure_ascii=False)}\n\n"
     except Exception as e:
         logger.warning(f"Intro stream error on concept {concept_id}: {e}")

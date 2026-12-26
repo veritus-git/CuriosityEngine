@@ -532,6 +532,7 @@ async def complete_session(
         )
         return {
             "result": res,
+            "proposals": get_latest_batch_proposals(),
             "state": "SAVED"
         }
     except ValueError as e:

@@ -24,18 +24,19 @@
 
     <link rel="icon" type="image/png" href="/assets/icon-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
-    <link rel="stylesheet" href="/css/base.css?v=10">
-    <link rel="stylesheet" href="/css/components.css?v=7">
+    <link rel="stylesheet" href="/css/base.css?v=11">
+    <link rel="stylesheet" href="/css/components.css?v=8">
     <link rel="stylesheet" href="/css/landing.css?v=4">
     <link rel="stylesheet" href="/css/auth.css?v=3">
     <link rel="stylesheet" href="/css/onboarding.css?v=4">
     <link rel="stylesheet" href="/css/dashboard.css?v=3">
     <link rel="stylesheet" href="/css/focus.css?v=15">
-    <link rel="stylesheet" href="/css/explore.css?v=3">
-    <link rel="stylesheet" href="/css/mobile.css?v=5">
+    <link rel="stylesheet" href="/css/explore.css?v=4">
+    <link rel="stylesheet" href="/css/mobile.css?v=6">
 </head>
 
 <body>
+    <div class="ios-status-cap" aria-hidden="true"></div>
     <div id="app">
         <!-- Top Fixed Global Progress Bar (Full Window Width) -->
         <div class="global-progress-bar" id="onboarding-global-progress" hidden>
@@ -824,14 +825,16 @@
                                             <div class="rh-chips-row" id="rabbit-hole-chips"></div>
 
                                             <!-- Minimalist Pill Composer -->
-                                            <form class="rh-composer" id="rabbit-hole-form">
-                                                <input type="text" class="rh-composer__input" id="rabbit-hole-input"
-                                                    autocomplete="off" data-i18n-placeholder="chat.input_placeholder">
-                                                <button type="submit" class="rh-composer__send" id="btn-rabbit-hole-send">
-                                                    <span class="btn__text" data-i18n="chat.send_btn"></span>
-                                                    <span class="btn__loader" aria-hidden="true"></span>
-                                                </button>
-                                            </form>
+                                            <div class="rh-composer-dock">
+                                                <form class="rh-composer" id="rabbit-hole-form">
+                                                    <input type="text" class="rh-composer__input" id="rabbit-hole-input"
+                                                        autocomplete="off" data-i18n-placeholder="chat.input_placeholder">
+                                                    <button type="submit" class="rh-composer__send" id="btn-rabbit-hole-send">
+                                                        <span class="btn__text" data-i18n="chat.send_btn"></span>
+                                                        <span class="btn__loader" aria-hidden="true"></span>
+                                                    </button>
+                                                </form>
+                                            </div>
                                         </div>
                                     </section>
                                 </div>
@@ -1128,7 +1131,7 @@
         </div>
         <!-- Application Scripts -->
     <script src="/js/router.js?v=3"></script>
-    <script src="/app.js?v=20"></script>
+    <script src="/app.js?v=21"></script>
 </body>
 
 </html>

@@ -472,6 +472,10 @@
 }
 
 /* --- Minimalist Chat Composer --- */
+.rh-composer-dock {
+    width: 100%;
+}
+
 .rh-composer {
     display: flex;
     align-items: center;
