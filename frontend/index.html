@@ -33,7 +33,7 @@
     <link rel="stylesheet" href="/css/auth.css?v=3">
     <link rel="stylesheet" href="/css/onboarding.css?v=4">
     <link rel="stylesheet" href="/css/dashboard.css?v=3">
-    <link rel="stylesheet" href="/css/focus.css?v=16">
+    <link rel="stylesheet" href="/css/focus.css?v=17">
     <link rel="stylesheet" href="/css/explore.css?v=12">
     <link rel="stylesheet" href="/css/mobile.css?v=9">
 </head>
@@ -845,6 +845,21 @@
                 </div>
                 <div class="canvas-container">
                     <canvas id="constellation-canvas"></canvas>
+                    <button type="button" class="constellation-reset-btn" id="btn-constellation-reset" aria-label="Fit view" title="Fit view">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                            <path d="M3 3v5h5"></path>
+                        </svg>
+                    </button>
+                    <span class="constellation-hint" id="constellation-hint" data-i18n="constellation.hint"></span>
+                    <div class="constellation-node-card" id="constellation-node-card" hidden>
+                        <div class="constellation-node-card__meta">
+                            <span class="constellation-node-card__domain" id="constellation-node-domain"></span>
+                            <span class="constellation-node-card__links" id="constellation-node-links"></span>
+                        </div>
+                        <h3 class="constellation-node-card__title" id="constellation-node-title"></h3>
+                        <button type="button" class="constellation-node-card__open" id="btn-constellation-open-node" data-i18n="constellation.open_thread_btn"></button>
+                    </div>
                     <div class="constellation-empty" id="constellation-empty" hidden>
                         <p data-i18n="constellation.empty"></p>
                     </div>
@@ -1152,7 +1167,7 @@
 
     <!-- Application Scripts -->
     <script src="/js/router.js?v=3"></script>
-    <script src="/app.js?v=31"></script>
+    <script src="/app.js?v=32"></script>
 </body>
 
 </html>

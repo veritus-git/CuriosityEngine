@@ -1,6 +1,6 @@
 /* CuriosityEngine Service Worker - Fast PWA Startup & Static Asset Caching */
 
-const CACHE_NAME = 'curiosity-engine-static-v17';
+const CACHE_NAME = 'curiosity-engine-static-v18';
 
 const PRECACHE_ASSETS = [
     '/',
@@ -11,11 +11,11 @@ const PRECACHE_ASSETS = [
     '/css/auth.css?v=3',
     '/css/onboarding.css?v=4',
     '/css/dashboard.css?v=3',
-    '/css/focus.css?v=16',
+    '/css/focus.css?v=17',
     '/css/explore.css?v=12',
     '/css/mobile.css?v=9',
     '/js/router.js?v=3',
-    '/app.js?v=31',
+    '/app.js?v=32',
     '/assets/apple-touch-icon.png',
     '/assets/icon-192.png',
     '/assets/icon-512.png',

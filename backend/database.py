@@ -900,20 +900,34 @@ def get_bridges_for_concept(concept_id: int) -> List[Dict[str, Any]]:
 
 
 def get_graph_data() -> Dict[str, Any]:
-    """Return nodes and links for the Constellation view."""
+    """Return real explored nodes and bridges for the Constellation view (excluding unvisited co_explored stubs)."""
     conn = get_connection()
-    nodes_rows = conn.execute("SELECT id, title, domain, status, difficulty FROM concepts WHERE status IN ('mastered', 'active')").fetchall()
-    links_rows = conn.execute("""
+    real_filter = (
+        "status IN ('mastered', 'active') "
+        "AND NOT (source_mode = 'co_explored' AND length(COALESCE(intuitive_model, '')) < 40)"
+    )
+    nodes_rows = conn.execute(
+        f"SELECT id, title, domain, status, difficulty, bookmarked, feedback, summary "
+        f"FROM concepts WHERE {real_filter} ORDER BY id ASC"
+    ).fetchall()
+    real_ids = {r["id"] for r in nodes_rows}
+    links_rows = conn.execute(
+        """
         SELECT b.id, b.source_concept_id as source, b.target_concept_id as target, b.bridge_type, b.logical_reason
         FROM concept_bridges b
         JOIN concepts s ON b.source_concept_id = s.id
         JOIN concepts t ON b.target_concept_id = t.id
         WHERE s.status IN ('mastered', 'active') AND t.status IN ('mastered', 'active')
-    """).fetchall()
+        """
+    ).fetchall()
     conn.close()
+    filtered_links = [
+        dict(r) for r in links_rows
+        if r["source"] in real_ids and r["target"] in real_ids and r["source"] != r["target"]
+    ]
     return {
         "nodes": [dict(r) for r in nodes_rows],
-        "links": [dict(r) for r in links_rows]
+        "links": filtered_links
     }
 
 

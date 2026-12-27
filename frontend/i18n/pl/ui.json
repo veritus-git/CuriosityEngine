@@ -213,10 +213,14 @@
     },
     "constellation": {
         "title": "Konstelacja Wiedzy",
-        "subtitle": "Interaktywny graf Twoich opanowanych pojęć i mostów asocjacyjnych.",
-        "nodes_count": "{n} opanowanych pojęć",
+        "subtitle": "Interaktywny graf Twoich zbadanych tematów i połączeń.",
+        "nodes_count": "{n} zbadanych tematów",
         "empty": "Twój ogród wiedzy czeka na pierwsze pojęcie. Rozpocznij od Kompasu!",
-        "back_btn": "← Wróć do Kompasu"
+        "back_btn": "← Wróć do Kompasu",
+        "open_thread_btn": "Otwórz wątek →",
+        "connections_count": "{n} połączeń",
+        "reset_view": "Dopasuj widok",
+        "hint": "Przybliżaj lub stuknij gwiazdę"
     },
     "history": {
         "title": "Historia Odkryć",

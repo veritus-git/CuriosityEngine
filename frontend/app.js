@@ -1943,13 +1943,29 @@
         };
     }
 
-    // ─── Knowledge Constellation Canvas ───
+    // ─── Knowledge Constellation Canvas (Force-Directed, Pinch/Pan/Zoom & Collision-Free Labels) ───
     let constellationAnimationId = null;
+    let constellationCleanup = null;
+
+    function getDomainStarColor(domain) {
+        const d = (domain || '').toLowerCase();
+        if (d.includes('matemat') || d.includes('statyst')) return '#818cf8';
+        if (d.includes('krypto') || d.includes('bezpiecz')) return '#38bdf8';
+        if (d.includes('sztuczn') || d.includes('ai') || d.includes('informat')) return '#a78bfa';
+        if (d.includes('fizyk') || d.includes('inżynier') || d.includes('inzynier')) return '#fbbf24';
+        if (d.includes('psycholog') || d.includes('neuro') || d.includes('biolog')) return '#34d399';
+        if (d.includes('ryzyk') || d.includes('ekonom') || d.includes('gier')) return '#fb7185';
+        if (d.includes('inkursj')) return '#f472b6';
+        return '#818cf8';
+    }
+
     async function renderConstellation() {
         const canvas = $('#constellation-canvas');
         const emptyEl = $('#constellation-empty');
         const subtitleEl = $('#constellation-subtitle');
+        const nodeCard = $('#constellation-node-card');
         if (!canvas) return;
+        if (nodeCard) nodeCard.hidden = true;
 
         try {
             const data = await api('GET', '/api/graph');
@@ -1975,71 +1991,467 @@
         }
     }
 
-    function initConstellationSimulation(canvas, nodes, links) {
+    function initConstellationSimulation(canvas, rawNodes, rawLinks) {
+        if (constellationAnimationId) cancelAnimationFrame(constellationAnimationId);
+        if (typeof constellationCleanup === 'function') {
+            constellationCleanup();
+            constellationCleanup = null;
+        }
+
         const ctx = canvas.getContext('2d');
-        const rect = canvas.parentElement.getBoundingClientRect();
-        canvas.width = rect.width * window.devicePixelRatio;
-        canvas.height = rect.height * window.devicePixelRatio;
-        ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        const container = canvas.parentElement;
+        const rect = container.getBoundingClientRect();
+        const width = Math.max(rect.width, 280);
+        const height = Math.max(rect.height, 280);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-        const width = rect.width;
-        const height = rect.height;
+        const nodeCard = $('#constellation-node-card');
+        const nodeDomainEl = $('#constellation-node-domain');
+        const nodeLinksEl = $('#constellation-node-links');
+        const nodeTitleEl = $('#constellation-node-title');
+        const openBtn = $('#btn-constellation-open-node');
+        const resetBtn = $('#btn-constellation-reset');
+        const hintEl = $('#constellation-hint');
+        if (hintEl) hintEl.style.opacity = '1';
 
-        nodes.forEach((node, i) => {
-            const angle = (i / nodes.length) * 2 * Math.PI;
-            const radius = Math.min(width, height) * 0.35;
-            node.x = width / 2 + Math.cos(angle) * radius + (Math.random() - 0.5) * 40;
-            node.y = height / 2 + Math.sin(angle) * radius + (Math.random() - 0.5) * 40;
-            node.vx = (Math.random() - 0.5) * 0.4;
-            node.vy = (Math.random() - 0.5) * 0.4;
-            node.radius = node.status === 'active' ? 7 : 5;
+        // Build adjacency map & degree count
+        const adj = new Map();
+        rawNodes.forEach(n => adj.set(n.id, new Set()));
+        const links = rawLinks.filter(l => adj.has(l.source) && adj.has(l.target));
+        links.forEach(l => {
+            adj.get(l.source).add(l.target);
+            adj.get(l.target).add(l.source);
         });
 
+        // Initialize well-spaced positions in world space centered at (0, 0)
+        const spread = Math.max(150, Math.sqrt(rawNodes.length) * 62);
+        const nodes = rawNodes.map((n, i) => {
+            const goldenAngle = i * 2.3999632;
+            const r = spread * Math.sqrt((i + 0.5) / Math.max(rawNodes.length, 1));
+            const deg = adj.get(n.id)?.size || 0;
+            return {
+                ...n,
+                title: capitalizeTitle(n.title),
+                degree: deg,
+                color: getDomainStarColor(n.domain),
+                radius: Math.min(10.5, 4.6 + Math.sqrt(deg) * 1.65 + (n.bookmarked ? 1.2 : 0)),
+                x: Math.cos(goldenAngle) * r,
+                y: Math.sin(goldenAngle) * r,
+                vx: 0,
+                vy: 0,
+            };
+        });
         const nodeMap = new Map(nodes.map(n => [n.id, n]));
 
+        // Pre-warm force-directed layout synchronously (90 ticks) so it opens ALREADY clean & organized!
+        function stepPhysics(alpha) {
+            const repelStrength = 2600;
+            const springLen = 88;
+            const springK = 0.042;
+            const gravityK = 0.012;
+
+            for (let i = 0; i < nodes.length; i++) {
+                const a = nodes[i];
+                for (let j = i + 1; j < nodes.length; j++) {
+                    const b = nodes[j];
+                    let dx = b.x - a.x;
+                    let dy = b.y - a.y;
+                    let distSq = dx * dx + dy * dy;
+                    if (distSq < 1) {
+                        dx = (Math.random() - 0.5) * 2;
+                        dy = (Math.random() - 0.5) * 2;
+                        distSq = dx * dx + dy * dy;
+                    }
+                    const dist = Math.sqrt(distSq);
+                    const force = (repelStrength / Math.max(distSq, 140)) * alpha;
+                    const fx = (dx / dist) * force;
+                    const fy = (dy / dist) * force;
+                    a.vx -= fx;
+                    a.vy -= fy;
+                    b.vx += fx;
+                    b.vy += fy;
+                }
+            }
+
+            for (let k = 0; k < links.length; k++) {
+                const l = links[k];
+                const a = nodeMap.get(l.source);
+                const b = nodeMap.get(l.target);
+                if (!a || !b) continue;
+                const dx = b.x - a.x;
+                const dy = b.y - a.y;
+                const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+                const targetLen = l.bridge_type === 'branch' ? 74 : springLen;
+                const pull = (dist - targetLen) * springK * alpha;
+                const fx = (dx / dist) * pull;
+                const fy = (dy / dist) * pull;
+                a.vx += fx;
+                a.vy += fy;
+                b.vx -= fx;
+                b.vy -= fy;
+            }
+
+            for (let i = 0; i < nodes.length; i++) {
+                const n = nodes[i];
+                n.vx += (-n.x * gravityK) * alpha;
+                n.vy += (-n.y * gravityK) * alpha;
+                n.vx *= 0.84;
+                n.vy *= 0.84;
+                n.x += n.vx;
+                n.y += n.vy;
+            }
+        }
+
+        for (let tTick = 0; tTick < 95; tTick++) {
+            stepPhysics(Math.max(0.15, 1 - tTick / 110));
+        }
+
+        // Camera state (world -> screen: sx = width/2 + (wx + cam.x) * cam.scale)
+        const cam = { x: 0, y: 0, scale: 1 };
+        let selectedNode = null;
+        let simEnergy = 0.25;
+
+        function fitToView() {
+            if (nodes.length === 0) return;
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+            nodes.forEach(n => {
+                if (n.x < minX) minX = n.x;
+                if (n.x > maxX) maxX = n.x;
+                if (n.y < minY) minY = n.y;
+                if (n.y > maxY) maxY = n.y;
+            });
+            const spanX = Math.max(120, maxX - minX + 110);
+            const spanY = Math.max(120, maxY - minY + 110);
+            cam.scale = Math.max(0.45, Math.min(1.35, Math.min(width / spanX, height / spanY)));
+            cam.x = -(minX + maxX) / 2;
+            cam.y = -(minY + maxY) / 2;
+        }
+        fitToView();
+
+        function worldToScreen(wx, wy) {
+            return {
+                x: width / 2 + (wx + cam.x) * cam.scale,
+                y: height / 2 + (wy + cam.y) * cam.scale,
+            };
+        }
+
+        function screenToWorld(sx, sy) {
+            return {
+                x: (sx - width / 2) / cam.scale - cam.x,
+                y: (sy - height / 2) / cam.scale - cam.y,
+            };
+        }
+
+        function selectNode(node) {
+            selectedNode = node || null;
+            if (hintEl && selectedNode) hintEl.style.opacity = '0';
+            if (!nodeCard) return;
+            if (!selectedNode) {
+                nodeCard.hidden = true;
+                return;
+            }
+            if (nodeDomainEl) {
+                nodeDomainEl.textContent = sanitizeDashes(selectedNode.domain || 'General');
+                nodeDomainEl.style.color = selectedNode.color;
+            }
+            if (nodeLinksEl) {
+                nodeLinksEl.textContent = t('constellation.connections_count', { n: selectedNode.degree });
+            }
+            if (nodeTitleEl) nodeTitleEl.textContent = selectedNode.title;
+            nodeCard.hidden = false;
+        }
+
+        const onOpenClick = () => {
+            if (selectedNode && selectedNode.id) {
+                const targetId = selectedNode.id;
+                selectNode(null);
+                reopenHistoryConcept(targetId);
+            }
+        };
+        const onResetClick = () => {
+            selectNode(null);
+            fitToView();
+        };
+        openBtn?.addEventListener('click', onOpenClick);
+        resetBtn?.addEventListener('click', onResetClick);
+
+        // Pointer + Touch Pinch/Pan/Tap controls
+        let isDragging = false;
+        let dragMoved = false;
+        let lastX = 0;
+        let lastY = 0;
+        let pinchDist = 0;
+        let pinchMid = { x: 0, y: 0 };
+
+        function findNodeAtScreen(sx, sy) {
+            const w = screenToWorld(sx, sy);
+            const hitPad = 18 / cam.scale;
+            let best = null;
+            let bestD = Infinity;
+            for (const n of nodes) {
+                const dx = n.x - w.x;
+                const dy = n.y - w.y;
+                const d = Math.sqrt(dx * dx + dy * dy);
+                if (d <= n.radius + hitPad && d < bestD) {
+                    best = n;
+                    bestD = d;
+                }
+            }
+            return best;
+        }
+
+        function getCanvasCoords(clientX, clientY) {
+            const r = canvas.getBoundingClientRect();
+            return { x: clientX - r.left, y: clientY - r.top };
+        }
+
+        function zoomAt(factor, sx, sy) {
+            const before = screenToWorld(sx, sy);
+            cam.scale = Math.max(0.4, Math.min(3.2, cam.scale * factor));
+            const after = screenToWorld(sx, sy);
+            cam.x += after.x - before.x;
+            cam.y += after.y - before.y;
+            if (hintEl) hintEl.style.opacity = '0';
+        }
+
+        const onMouseDown = (e) => {
+            isDragging = true;
+            dragMoved = false;
+            lastX = e.clientX;
+            lastY = e.clientY;
+        };
+        const onMouseMove = (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - lastX;
+            const dy = e.clientY - lastY;
+            if (Math.abs(dx) + Math.abs(dy) > 3) dragMoved = true;
+            cam.x += dx / cam.scale;
+            cam.y += dy / cam.scale;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            if (dragMoved && hintEl) hintEl.style.opacity = '0';
+        };
+        const onMouseUp = (e) => {
+            if (!isDragging) return;
+            isDragging = false;
+            if (!dragMoved) {
+                const p = getCanvasCoords(e.clientX, e.clientY);
+                selectNode(findNodeAtScreen(p.x, p.y));
+            }
+        };
+        const onWheel = (e) => {
+            e.preventDefault();
+            const p = getCanvasCoords(e.clientX, e.clientY);
+            const factor = e.deltaY < 0 ? 1.12 : 0.89;
+            zoomAt(factor, p.x, p.y);
+        };
+
+        const onTouchStart = (e) => {
+            if (e.touches.length === 1) {
+                isDragging = true;
+                dragMoved = false;
+                lastX = e.touches[0].clientX;
+                lastY = e.touches[0].clientY;
+                pinchDist = 0;
+            } else if (e.touches.length === 2) {
+                isDragging = false;
+                dragMoved = true;
+                const dx = e.touches[1].clientX - e.touches[0].clientX;
+                const dy = e.touches[1].clientY - e.touches[0].clientY;
+                pinchDist = Math.hypot(dx, dy) || 1;
+                pinchMid = getCanvasCoords(
+                    (e.touches[0].clientX + e.touches[1].clientX) / 2,
+                    (e.touches[0].clientY + e.touches[1].clientY) / 2
+                );
+            }
+        };
+        const onTouchMove = (e) => {
+            if (e.touches.length === 1 && isDragging) {
+                e.preventDefault();
+                const dx = e.touches[0].clientX - lastX;
+                const dy = e.touches[0].clientY - lastY;
+                if (Math.abs(dx) + Math.abs(dy) > 4) dragMoved = true;
+                cam.x += dx / cam.scale;
+                cam.y += dy / cam.scale;
+                lastX = e.touches[0].clientX;
+                lastY = e.touches[0].clientY;
+                if (dragMoved && hintEl) hintEl.style.opacity = '0';
+            } else if (e.touches.length === 2 && pinchDist > 0) {
+                e.preventDefault();
+                const dx = e.touches[1].clientX - e.touches[0].clientX;
+                const dy = e.touches[1].clientY - e.touches[0].clientY;
+                const newDist = Math.hypot(dx, dy) || 1;
+                const mid = getCanvasCoords(
+                    (e.touches[0].clientX + e.touches[1].clientX) / 2,
+                    (e.touches[0].clientY + e.touches[1].clientY) / 2
+                );
+                zoomAt(newDist / pinchDist, mid.x, mid.y);
+                pinchDist = newDist;
+                pinchMid = mid;
+            }
+        };
+        const onTouchEnd = (e) => {
+            if (e.touches.length === 0) {
+                if (isDragging && !dragMoved && e.changedTouches.length > 0) {
+                    const p = getCanvasCoords(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+                    selectNode(findNodeAtScreen(p.x, p.y));
+                }
+                isDragging = false;
+                pinchDist = 0;
+            }
+        };
+
+        canvas.addEventListener('mousedown', onMouseDown);
+        window.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('mouseup', onMouseUp);
+        canvas.addEventListener('wheel', onWheel, { passive: false });
+        canvas.addEventListener('touchstart', onTouchStart, { passive: true });
+        canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+        canvas.addEventListener('touchend', onTouchEnd);
+
+        constellationCleanup = () => {
+            openBtn?.removeEventListener('click', onOpenClick);
+            resetBtn?.removeEventListener('click', onResetClick);
+            canvas.removeEventListener('mousedown', onMouseDown);
+            window.removeEventListener('mousemove', onMouseMove);
+            window.removeEventListener('mouseup', onMouseUp);
+            canvas.removeEventListener('wheel', onWheel);
+            canvas.removeEventListener('touchstart', onTouchStart);
+            canvas.removeEventListener('touchmove', onTouchMove);
+            canvas.removeEventListener('touchend', onTouchEnd);
+        };
+
+        function truncateLabel(title, maxChars) {
+            if (title.length <= maxChars) return title;
+            return title.slice(0, maxChars - 1).trimEnd() + '…';
+        }
+
         function draw() {
+            if (simEnergy > 0.015) {
+                stepPhysics(simEnergy);
+                simEnergy *= 0.96;
+            }
+
             ctx.clearRect(0, 0, width, height);
 
-            links.forEach(l => {
+            const selectedId = selectedNode ? selectedNode.id : null;
+            const neighborSet = selectedId ? (adj.get(selectedId) || new Set()) : null;
+
+            // 1. Draw glowing bridge lines
+            for (const l of links) {
                 const src = nodeMap.get(l.source);
                 const tgt = nodeMap.get(l.target);
-                if (src && tgt) {
-                    ctx.strokeStyle = l.bridge_type === 'semantic'
-                        ? 'rgba(129, 140, 248, 0.45)'
-                        : 'rgba(99, 102, 241, 0.25)';
-                    ctx.lineWidth = l.bridge_type === 'semantic' ? 1.5 : 1.1;
+                if (!src || !tgt) continue;
+                const a = worldToScreen(src.x, src.y);
+                const b = worldToScreen(tgt.x, tgt.y);
+                const isHighlighted = selectedId && (l.source === selectedId || l.target === selectedId);
+
+                if (selectedId && !isHighlighted) {
+                    ctx.strokeStyle = 'rgba(129, 140, 248, 0.06)';
+                    ctx.lineWidth = 0.8;
+                } else if (isHighlighted) {
+                    ctx.strokeStyle = selectedNode.color;
+                    ctx.globalAlpha = 0.72;
+                    ctx.lineWidth = 1.8;
+                } else {
+                    ctx.strokeStyle = l.bridge_type === 'branch'
+                        ? 'rgba(167, 139, 250, 0.34)'
+                        : 'rgba(129, 140, 248, 0.22)';
+                    ctx.lineWidth = l.bridge_type === 'branch' ? 1.35 : 1.05;
+                }
+                ctx.beginPath();
+                ctx.moveTo(a.x, a.y);
+                ctx.lineTo(b.x, b.y);
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+            }
+
+            // 2. Draw glowing stars
+            for (const node of nodes) {
+                const p = worldToScreen(node.x, node.y);
+                if (p.x < -40 || p.x > width + 40 || p.y < -40 || p.y > height + 40) continue;
+
+                const isSel = selectedId === node.id;
+                const isNbr = Boolean(neighborSet && neighborSet.has(node.id));
+                const dimmed = Boolean(selectedId && !isSel && !isNbr);
+                const r = Math.max(3.5, node.radius * Math.min(1.25, Math.max(0.8, Math.sqrt(cam.scale))));
+
+                ctx.globalAlpha = dimmed ? 0.16 : 1;
+
+                if (isSel || node.bookmarked) {
                     ctx.beginPath();
-                    ctx.moveTo(src.x, src.y);
-                    ctx.lineTo(tgt.x, tgt.y);
+                    ctx.arc(p.x, p.y, r + 4.5, 0, 2 * Math.PI);
+                    ctx.strokeStyle = node.color;
+                    ctx.lineWidth = isSel ? 1.8 : 1.1;
                     ctx.stroke();
                 }
-            });
-
-            nodes.forEach(node => {
-                node.x += node.vx;
-                node.y += node.vy;
-
-                if (node.x < 30 || node.x > width - 30) node.vx *= -1;
-                if (node.y < 30 || node.y > height - 30) node.vy *= -1;
 
                 ctx.beginPath();
-                ctx.arc(node.x, node.y, node.radius, 0, 2 * Math.PI);
-                ctx.fillStyle = node.status === 'active' ? '#10b981' : '#6366f1';
-                ctx.shadowColor = node.status === 'active' ? '#10b981' : '#6366f1';
-                ctx.shadowBlur = 12;
+                ctx.arc(p.x, p.y, r, 0, 2 * Math.PI);
+                ctx.fillStyle = node.color;
+                ctx.shadowColor = node.color;
+                ctx.shadowBlur = isSel ? 18 : (dimmed ? 0 : 10);
                 ctx.fill();
                 ctx.shadowBlur = 0;
+                ctx.globalAlpha = 1;
+            }
 
-                ctx.fillStyle = '#f1f0f7';
-                ctx.font = '11px Inter, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText(node.title, node.x, node.y + node.radius + 14);
+            // 3. Obsidian-style collision-culled labels (zero overlapping text soup!)
+            const prioritized = [...nodes].sort((a, b) => {
+                const pa = (selectedId === a.id ? 1000 : 0) + (neighborSet?.has(a.id) ? 500 : 0) + a.degree * 10 + (a.bookmarked ? 25 : 0);
+                const pb = (selectedId === b.id ? 1000 : 0) + (neighborSet?.has(b.id) ? 500 : 0) + b.degree * 10 + (b.bookmarked ? 25 : 0);
+                return pb - pa;
             });
+
+            const placedBoxes = [];
+            const maxChars = cam.scale >= 1.55 ? 36 : (cam.scale >= 1.05 ? 24 : 18);
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+
+            for (const node of prioritized) {
+                const p = worldToScreen(node.x, node.y);
+                if (p.x < 12 || p.x > width - 12 || p.y < 12 || p.y > height - 24) continue;
+
+                const isSel = selectedId === node.id;
+                const isNbr = Boolean(neighborSet && neighborSet.has(node.id));
+                if (selectedId && !isSel && !isNbr) continue;
+
+                const label = isSel ? truncateLabel(node.title, 40) : truncateLabel(node.title, maxChars);
+                const fontSize = isSel ? 12 : 10.5;
+                ctx.font = `${isSel ? '600' : '500'} ${fontSize}px -apple-system, BlinkMacSystemFont, Inter, sans-serif`;
+
+                const textW = ctx.measureText(label).width;
+                const r = Math.max(3.5, node.radius * Math.min(1.25, Math.max(0.8, Math.sqrt(cam.scale))));
+                const lx = p.x;
+                const ly = p.y + r + 5;
+                const box = {
+                    x1: lx - textW / 2 - 6,
+                    y1: ly - 3,
+                    x2: lx + textW / 2 + 6,
+                    y2: ly + fontSize + 5,
+                };
+
+                const collides = placedBoxes.some(b =>
+                    !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2)
+                );
+                if (collides && !isSel) continue;
+                placedBoxes.push(box);
+
+                ctx.lineWidth = 3.5;
+                ctx.strokeStyle = 'rgba(10, 10, 18, 0.88)';
+                ctx.strokeText(label, lx, ly);
+
+                ctx.fillStyle = isSel ? '#ffffff' : (isNbr ? 'rgba(241, 240, 247, 0.92)' : 'rgba(228, 227, 238, 0.78)');
+                ctx.fillText(label, lx, ly);
+            }
 
             constellationAnimationId = requestAnimationFrame(draw);
         }
 
-        if (constellationAnimationId) cancelAnimationFrame(constellationAnimationId);
         draw();
     }
 

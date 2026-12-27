@@ -213,10 +213,14 @@
     },
     "constellation": {
         "title": "Knowledge Constellation",
-        "subtitle": "Interactive graph of your mastered concepts and associative bridges.",
-        "nodes_count": "{n} mastered concepts",
+        "subtitle": "Interactive graph of your explored topics and semantic bridges.",
+        "nodes_count": "{n} explored topics",
         "empty": "Your knowledge garden is waiting for its first concept. Start with the Compass!",
-        "back_btn": "← Back to Compass"
+        "back_btn": "← Back to Compass",
+        "open_thread_btn": "Open thread →",
+        "connections_count": "{n} connections",
+        "reset_view": "Fit view",
+        "hint": "Pinch to zoom or tap a star"
     },
     "history": {
         "title": "Exploration History",
